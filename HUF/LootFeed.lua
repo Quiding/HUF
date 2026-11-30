@@ -123,11 +123,27 @@ local function StyleRow(row)
     row.icon:SetPoint("LEFT", padL + 4, 0)
     ns.ApplyFont(row.text, c.font, c.fontSize, c.outline)
     ns.ApplyFont(row.value, c.font, math.max(6, c.fontSize - 1), c.outline)
+    ns.ApplyFont(row.text2, c.font, c.fontSize, c.outline)
+    ns.ApplyFont(row.value2, c.font, math.max(6, c.fontSize - 1), c.outline)
     row.value:ClearAllPoints()
-    row.value:SetPoint("RIGHT", -(padR + 6), 0)
     row.text:ClearAllPoints()
-    row.text:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
-    row.text:SetPoint("RIGHT", row.value, "LEFT", -6, 0)
+    row.value2:ClearAllPoints()
+    row.text2:ClearAllPoints()
+    if row.two then
+        -- items: two lines - recipient | price of one, name x count | total
+        row.text:SetPoint("BOTTOMLEFT", row.icon, "RIGHT", 6, 1)
+        row.value:SetPoint("BOTTOMRIGHT", row, "RIGHT", -(padR + 6), 1)
+        row.text2:SetPoint("TOPLEFT", row.icon, "RIGHT", 6, -1)
+        row.value2:SetPoint("TOPRIGHT", row, "RIGHT", -(padR + 6), -1)
+        row.text:SetPoint("RIGHT", row.value, "LEFT", -6, 0)
+        row.text2:SetPoint("RIGHT", row.value2, "LEFT", -6, 0)
+        row.text2:Show() row.value2:Show()
+    else
+        row.value:SetPoint("RIGHT", -(padR + 6), 0)
+        row.text:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+        row.text:SetPoint("RIGHT", row.value, "LEFT", -6, 0)
+        row.text2:Hide() row.value2:Hide()
+    end
     local r, g, b = Accent(row.r or 1, row.g or 1, row.b or 1)
     bar:SetColorTexture(r, g, b, 1)
     -- option qualityBorder: OFF | ICON | ROW, in the quality colour (money gold, ...)
@@ -177,6 +193,11 @@ local function NewRow()
     row.value = row:CreateFontString(nil, "OVERLAY")
     row.value:SetJustifyH("RIGHT")
     row.value:SetSpacing(1)
+    row.text2 = row:CreateFontString(nil, "OVERLAY")
+    row.text2:SetJustifyH("LEFT")
+    row.text2:SetWordWrap(false)
+    row.value2 = row:CreateFontString(nil, "OVERLAY")
+    row.value2:SetJustifyH("RIGHT")
     -- option tooltips; items / currencies (data.link): their tooltip on hover; a click pins
     -- it (as a chat link click does), shift-click links it in chat,
     -- ctrl-click the dressing room; a row under the mouse doesn't fade
@@ -243,6 +264,18 @@ end
 local function Draw(row)
     local d = row.data
     row.icon:SetTexture(d.icon or UNKNOWN_ICON)
+    if d.two then
+        -- line 1: recipient | price of one; line 2: name x looted | Total (in your bags): price of all
+        local n = d.count or 1
+        local each = d.price and d.price()
+        local total = d.total and d.total(n) or n
+        row.text:SetText(d.who or "")
+        row.value:SetText(each and Money(each) or "")
+        row.text2:SetText(d.text .. " |cffffffffx" .. n .. "|r")
+        row.value2:SetText(each and ("|cffaaaaaaTotal (%d):|r %s"):format(total, Money(each * total)) or "")
+        return
+    end
+    row.value2:SetText("") row.text2:SetText("")
     local text = d.text
     if (d.count or 1) > 1 then text = d.count .. "x " .. text end
     row.text:SetText(text)
@@ -292,6 +325,7 @@ local function Push(key, data)
     row.key, row.data = key, data
     row:EnableMouse(data.link and Cfg().tooltips and true or false)
     row.r, row.g, row.b = data.r, data.g, data.b
+    row.two = data.two
     StyleRow(row)
     Draw(row)
     row.born, row.expire = now, now + c.duration
@@ -322,24 +356,42 @@ local function ShowItem(link, count, retried, who, class)
     local r, g, b = QualityColor(quality)
     local hex = ("|cff%02x%02x%02x"):format(r * 255, g * 255, b * 255)
     local text = hex .. name .. "|r"
-    if who then
-        local cc = c.classColors ~= false and class and ns.ClassColor(class)
-        local nameHex = cc and ("|cff%02x%02x%02x"):format(cc.r * 255, cc.g * 255, cc.b * 255) or "|cffaaaaaa"
-        text = nameHex .. who .. ":|r " .. text
-    end
     Push("item:" .. name .. (who and ("@" .. who) or ""), {
-        icon = icon, text = text, r = r, g = g, b = b, count = count, link = link,
-        value = function(n)
-            local lines = {}
-            if c.vendorPrice and (sellPrice or 0) > 0 then lines[#lines + 1] = Money(sellPrice * n) end
-            -- grey (poor) items: the vendor price only
-            if c.auctionPrice and (quality or 0) > 0 then
-                local ah = AuctionPrice(link)
-                if ah then lines[#lines + 1] = "|cff9d9d9dAH|r " .. Money(ah * n) end
-            end
-            return table.concat(lines, "\n")
+        icon = icon, text = text, r = r, g = g, b = b, count = count, link = link, two = true,
+        who = LF.Recipient(who, class),
+        -- the price of one: Auctionator's (option on, a price known; never for grey
+        -- items), else the vendor's (option on)
+        price = function() return LF.Price(link, quality, sellPrice) end,
+        -- the total: how many you now have (bags), at least what was looted; someone
+        -- else's loot: what they looted
+        total = function(n)
+            if who then return n end
+            local have = C_Item and C_Item.GetItemCount and select(2, pcall(C_Item.GetItemCount, link)) or nil
+            return math.max(n, tonumber(have) or 0)
         end,
     })
+end
+
+-- the recipient as shown: privacy name (yours too), class colour (option classColors)
+function LF.Recipient(who, class)
+    local c = Cfg()
+    if not who then
+        who = ns.NameText and ns.NameText("player") or UnitName("player")
+        class = select(2, UnitClass("player"))
+    end
+    local cc = c.classColors ~= false and class and ns.ClassColor(class)
+    local nameHex = cc and ("|cff%02x%02x%02x"):format(cc.r * 255, cc.g * 255, cc.b * 255) or "|cffaaaaaa"
+    return nameHex .. tostring(who) .. "|r"
+end
+
+function LF.Price(link, quality, sellPrice)
+    local c = Cfg()
+    if c.auctionPrice and (quality or 0) > 0 and link then
+        local ah = AuctionPrice(link)
+        if ah then return ah end
+    end
+    if c.vendorPrice and (sellPrice or 0) > 0 then return sellPrice end
+    return nil
 end
 
 -- own loot only; the multiple formats (link and count) first: the single
@@ -658,6 +710,10 @@ events:SetScript("OnEvent", function(_, event, text, sender)
         FastLoot()
         return
     end
+    if event == "BAG_UPDATE_DELAYED" then
+        for _, row in ipairs(active) do if row.data and row.data.two then Draw(row) end end
+        return
+    end
     local h = CHAT[event]
     if h and type(text) == "string" and not ns.IsSecret(text) then
         local ok, err = pcall(h[2], text, sender)
@@ -691,6 +747,7 @@ function LF.Apply()
         LF.Place()
         anchor:Show()
         local src = c.sources or {}
+        events:RegisterEvent("BAG_UPDATE_DELAYED")
         for ev, h in pairs(CHAT) do
             if src[h[1]] ~= false then events:RegisterEvent(ev) end
         end
@@ -724,12 +781,12 @@ function LF.ShowExamples()
                 local r, g, b = QualityColor(s.q)
                 local hex = ("|cff%02x%02x%02x"):format(r * 255, g * 255, b * 255)
                 Push("sample:" .. s.name, { icon = s.icon, text = hex .. s.name .. "|r", r = r, g = g, b = b, count = s.count,
-                    value = function(n)
-                        local lines = {}
-                        if c.vendorPrice and s.sell then lines[#lines + 1] = Money(s.sell * n) end
-                        if c.auctionPrice and s.ah and s.q > 0 then lines[#lines + 1] = "|cff9d9d9dAH|r " .. Money(s.ah * n) end
-                        return table.concat(lines, "\n")
-                    end })
+                    two = true, who = LF.Recipient(),
+                    price = function()
+                        if c.auctionPrice and s.ah and s.q > 0 then return s.ah end
+                        if c.vendorPrice and s.sell then return s.sell end
+                    end,
+                    total = function(n) return n + 4 end })     -- as if 4 more were in the bags
             elseif s.key == "money" then
                 ShowMoney(s.copper)
             elseif s.key == "rep" then
