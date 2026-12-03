@@ -96,24 +96,54 @@ local function NamesPrivate()
     return ns.Bridge and ns.Bridge.Active and ns.Bridge.Active() and true or false
 end
 
--- a player of your group (or you) whose name the game keeps secret: the
--- localized class name, nil otherwise (or while names aren't private)
+-- a value as plain true / false, or "secret" (nil when the call failed)
+local function Tri(fn, ...)
+    local ok, v = pcall(fn, ...)
+    if not ok then return nil end
+    if ns.IsSecret(v) then return "secret" end
+    return v and true or false
+end
+
+-- a player of your group (or you) whose name the game keeps secret (instance
+-- combat): the class name, nil otherwise (or while names aren't private).
+-- 0.6.7 asked UnitIsPlayer / UnitIsUnit / UnitClass for plain answers - in
+-- instance combat they are secret too, so nothing was replaced. Now:
+--   * a plain "not a player" or "not in my group" keeps the name;
+--   * a secret "in my group" counts as yes while you are in a group and the
+--     unit is plainly a player (and a secret "player" when it is plainly in
+--     your group); both secret: the name stays (could be an NPC);
+--   * the class: the readable token -> its name; else the game's own class
+--     name (a secret string, still fine for SetText)
 function ns.SecretClassLabel(unit)
     if not NamesPrivate() then return nil end
-    if not ns.Safe(function() return ns.Bool(UnitIsPlayer(unit)) end) then return nil end
-    local mine = Same(unit, "player")
-    if not mine then
+    local player = Tri(UnitIsPlayer, unit)
+    local mine = Tri(UnitIsUnit, unit, "player")
+    if mine ~= true then
+        local any = false
         for _, u in ipairs(GroupUnits()) do
-            if Same(u, unit) then mine = true break end
+            local r = Tri(UnitIsUnit, u, unit)
+            if r == true then mine = true break end
+            if r == "secret" then any = true end
+        end
+        if mine ~= true then
+            local party = Tri(UnitInParty, unit)
+            if party == true then mine = true
+            elseif any or party == "secret" or mine == "secret" then mine = "secret" end
         end
     end
-    if not mine then
-        mine = ns.Safe(function() return ns.Bool(UnitInParty(unit)) or type(UnitInRaid(unit)) == "number" end)
-    end
-    if not mine then return nil end
-    local class = ns.Safe(function() return select(2, UnitClass(unit)) end)
-    if type(class) ~= "string" or ns.IsSecret(class) then return nil end
-    return ClassLabel(class)
+    local ok, locName, token = pcall(UnitClass, unit)
+    ns.LogChanged("secretname:" .. tostring(unit), "names", "%s: name secret, player=%s mine=%s class=%s",
+        tostring(unit), tostring(player), tostring(mine),
+        not ok and "error" or (token == nil and "nil") or (ns.IsSecret(token) and "secret") or tostring(token))
+    if player == false or player == nil then return nil end
+    if mine == false or mine == nil then return nil end
+    if mine == "secret" and not IsInGroup() then return nil end
+    -- both only secret: could be an NPC (a boss would show as "Warrior") - keep the name
+    if player == "secret" and mine == "secret" then return nil end
+    if not ok then return nil end
+    if type(token) == "string" and not ns.IsSecret(token) then return ClassLabel(token) end
+    if locName ~= nil then return locName end           -- secret: shown, never read
+    return nil
 end
 
 ---------------------------------------------------------------------------
