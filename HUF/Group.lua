@@ -76,9 +76,10 @@ local function InitButton(header, name)
     b.previewTitle = "Group"
     local ok, err = pcall(Frame.Build, b, "party", true)
     if not ok then ns.LogError("group button " .. n, err) return end
-    b:HookScript("OnShow", function(self) Frame.Update(self) end)
+    b:HookScript("OnShow", function(self) Frame.Update(self) G.UpdateThreat(self) end)
     G.buttons[n] = b
     Frame.SetUnit(b, b:GetAttribute("unit"))
+    G.UpdateThreat(b)
     if ns.ClickCast then ns.ClickCast.Register(b) end
     ns.Log("frame", "made group button %d (%s)", n, name)
 end
@@ -196,11 +197,46 @@ function G.Apply()
     end
 end
 
+-- red edge while an enemy attacks the member (units.party.group.threatBorder),
+-- UnitThreatSituation 2 / 3 = it has the enemy's aggro (like the raid frames)
+function G.UpdateThreat(b)
+    local s = ns.db and ns.db.units.party.group
+    local on = false
+    if s and s.threatBorder and b.hunit then
+        local ok, st = pcall(UnitThreatSituation, b.hunit)
+        on = ok and not ns.IsSecret(st) and type(st) == "number" and st >= 2
+    end
+    if not b.hufThreatEdge then           -- made with the button (out of combat)
+        local t = CreateFrame("Frame", nil, b)
+        t:SetPoint("TOPLEFT", -2, 2)
+        t:SetPoint("BOTTOMRIGHT", 2, -2)
+        t:SetFrameLevel(b:GetFrameLevel() + 8)
+        for i, pts in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+            local e = t:CreateTexture(nil, "OVERLAY")
+            e:SetColorTexture(0.9, 0.1, 0.1, 1)
+            e:SetPoint(pts[1]) e:SetPoint(pts[2])
+            if i <= 2 then e:SetHeight(2) else e:SetWidth(2) end
+        end
+        b.hufThreatEdge = t
+    end
+    if b.hufThreatEdge then b.hufThreatEdge:SetShown(on) end
+end
+function G.UpdateThreatAll()
+    for _, b in ipairs(G.buttons) do G.UpdateThreat(b) end
+end
+ns.On("UNIT_THREAT_SITUATION_UPDATE", function(unit)
+    for _, b in ipairs(G.buttons) do
+        if not unit or b.hunit == unit then G.UpdateThreat(b) end
+    end
+end)
+ns.On("PLAYER_REGEN_ENABLED", G.UpdateThreatAll)
+
 -- names, classes and units move around when the group changes
 local function RosterChanged()
     for _, b in ipairs(G.buttons) do
         local unit = b:GetAttribute("unit")
         if unit ~= b.hunit then Frame.SetUnit(b, unit) elseif unit then Frame.Update(b) end
+        G.UpdateThreat(b)
     end
 end
 ns.On("GROUP_ROSTER_UPDATE", RosterChanged)

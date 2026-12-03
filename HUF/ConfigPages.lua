@@ -743,6 +743,8 @@ local function FramePage(f, key)
         R:Check("Fade members out of range", gr, sr, "Members farther than about 40 yards get the opacity below (the game's range check; works while it is secret too).")
         R:Slider("Out of range opacity", 0.05, 1, 0.05, function() return O().rangeAlpha end,
             function(v) O().rangeAlpha = v end, "%.2f")
+        local gt, st = function() return O().threatBorder end, function(v) O().threatBorder = v if ns.Group.UpdateThreatAll then ns.Group.UpdateThreatAll() end end
+        R:Check("Red border while attacked", gt, st, "A red edge round a member's frame while an enemy attacks it (the member has the enemy's aggro), like the raid frames.")
     end
     R:Header("Frame background")
     R:Cycle("Picture", BackgroundChoices, Opt(S, "frameBg"))

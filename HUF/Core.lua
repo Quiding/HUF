@@ -471,6 +471,7 @@ local function BuildDefaults()
         spacingH = 2,               -- padding, horizontal
         range = true,               -- members out of range faded
         rangeAlpha = 0.4,
+        threatBorder = true,        -- red edge while an enemy attacks the member (as the raid frames)
     }
     u.party = g
 

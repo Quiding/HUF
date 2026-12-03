@@ -90,6 +90,32 @@ function ns.PrivacyLabel(unit, mode)
     return ClassLabel(class) .. " " .. n
 end
 
+-- names private: HUF's mode isn't "Full name", or MMT's privacy applies
+local function NamesPrivate()
+    if ns.db.privacy.mode ~= "FULL" then return true end
+    return ns.Bridge and ns.Bridge.Active and ns.Bridge.Active() and true or false
+end
+
+-- a player of your group (or you) whose name the game keeps secret: the
+-- localized class name, nil otherwise (or while names aren't private)
+function ns.SecretClassLabel(unit)
+    if not NamesPrivate() then return nil end
+    if not ns.Safe(function() return ns.Bool(UnitIsPlayer(unit)) end) then return nil end
+    local mine = Same(unit, "player")
+    if not mine then
+        for _, u in ipairs(GroupUnits()) do
+            if Same(u, unit) then mine = true break end
+        end
+    end
+    if not mine then
+        mine = ns.Safe(function() return ns.Bool(UnitInParty(unit)) or type(UnitInRaid(unit)) == "number" end)
+    end
+    if not mine then return nil end
+    local class = ns.Safe(function() return select(2, UnitClass(unit)) end)
+    if type(class) ~= "string" or ns.IsSecret(class) then return nil end
+    return ClassLabel(class)
+end
+
 ---------------------------------------------------------------------------
 -- Name providers: function(unit, first, last) -> shown name or nil.
 -- The first provider that returns a name wins (MMT registers one).
@@ -117,7 +143,13 @@ function ns.NameText(unit, token, fake)
     end
     local first, last, secret = ns.UnitRealNames(unit)
     if first == nil then return "" end
-    if secret then return first end                   -- the game hides it: shown as given
+    if secret then
+        -- the game hides the name (instance combat): a member of your group / MMT
+        -- team shows as its class ("Paladin") while names are private, since the
+        -- name can't be matched to the team; anyone else: shown as given
+        local label = ns.SecretClassLabel(unit)
+        return label or first
+    end
     if ns.Bool(UnitIsPlayer(unit)) then
         for _, fn in pairs(providers) do
             local ok, shown = pcall(fn, unit, first, last)
