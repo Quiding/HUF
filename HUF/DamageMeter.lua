@@ -151,6 +151,7 @@ local function RebuildRoster()
 end
 
 local function NamesPrivate()
+    if ns.NamesPrivate then return ns.NamesPrivate() end      -- Names.lua: a mode that hides who it is
     if ns.db.privacy.mode ~= "FULL" then return true end
     return ns.Bridge and ns.Bridge.Active() and true or false
 end

@@ -90,11 +90,20 @@ function ns.PrivacyLabel(unit, mode)
     return ClassLabel(class) .. " " .. n
 end
 
--- names private: HUF's mode isn't "Full name", or MMT's privacy applies
+-- names private: a name mode that hides who someone is - HUF's "Class X" / "Slot X",
+-- or (through the MMT link) MMT's. First / last / full name only shorten a name, so a
+-- name the game keeps secret (instance combat) is shown whole then, not replaced by
+-- the class. Shared with the damage meter and the nameplates (ns.NamesPrivate).
+local HIDING = { CLASS = true, SLOT = true }
 local function NamesPrivate()
-    if ns.db.privacy.mode ~= "FULL" then return true end
-    return ns.Bridge and ns.Bridge.Active and ns.Bridge.Active() and true or false
+    if HIDING[ns.db.privacy.mode] then return true end
+    if ns.Bridge and ns.Bridge.Active and ns.Bridge.Active() then
+        local m = ns.Bridge.Mode and ns.Bridge.Mode()
+        if m and HIDING[m] then return true end
+    end
+    return false
 end
+ns.NamesPrivate = NamesPrivate
 
 -- a value as plain true / false, or "secret" (nil when the call failed)
 local function Tri(fn, ...)
