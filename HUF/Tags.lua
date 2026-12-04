@@ -120,8 +120,11 @@ local DIFF = {
     yellow = { r = 1.00, g = 0.82, b = 0.00 }, green = { r = 0.25, g = 0.75, b = 0.25 },
     grey = { r = 0.50, g = 0.50, b = 0.50 },
 }
-local function GreyLevel(me)
-    if UnitQuestTrivialLevelRange then
+-- the highest grey level: mobs (the classic experience rule: no experience at or
+-- below it); quests (quest = true) the game's quest range, which can be wider than
+-- the mobs' (grey mobs that still gave experience)
+local function GreyLevel(me, quest)
+    if quest and UnitQuestTrivialLevelRange then
         local r = Safe(UnitQuestTrivialLevelRange, "player")
         if type(r) == "number" then return me - r end
     end
@@ -133,7 +136,7 @@ end
 -- the vanilla rule (WoW Forever's own plates): red 5+ above, orange 3-4,
 -- yellow within 2, green below, grey past the trivial range. The game's
 -- GetCreatureDifficultyColor answers orange for a mob of your level there.
-local function LevelColor(level)
+local function LevelColor(level, quest)
     if not level or level <= 0 then return DIFF.red end   -- skull
     local me = Safe(UnitEffectiveLevel or UnitLevel, "player") or Safe(UnitLevel, "player")
     if type(me) ~= "number" then
@@ -151,11 +154,11 @@ local function LevelColor(level)
     if d >= 5 then return G("IMPOSSIBLE_DIFFICULTY_COLOR", DIFF.red) end
     if d >= 3 then return G("DIFFICULT_DIFFICULTY_COLOR", DIFF.orange) end
     if d >= -2 then return G("FAIR_DIFFICULTY_COLOR", DIFF.yellow) end
-    if level > GreyLevel(me) then return G("EASY_DIFFICULTY_COLOR", DIFF.green) end
+    if level > GreyLevel(me, quest) then return G("EASY_DIFFICULTY_COLOR", DIFF.green) end
     return G("TRIVIAL_DIFFICULTY_COLOR", DIFF.grey)
 end
 
-ns.LevelColor = LevelColor     -- the vanilla difficulty colour (also the quest log)
+ns.LevelColor = LevelColor     -- the vanilla difficulty colour (units; quests: LevelColor(level, true))
 
 local function Hex(c)
     return fmt("|cff%02x%02x%02x", math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5))

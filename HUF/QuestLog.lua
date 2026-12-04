@@ -310,7 +310,7 @@ end
 local function RowH() return math.max(ROW_H, Size("list") + 4) end
 
 local function LevelColor(level)
-    local c = ns.LevelColor and ns.LevelColor(level)
+    local c = ns.LevelColor and ns.LevelColor(level, true)
     return c or { r = 1, g = 0.82, b = 0 }
 end
 

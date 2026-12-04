@@ -165,15 +165,27 @@ ns.backgrounds = {
     { name = "Dialog",    path = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark", tile = true },
 }
 
+-- does this font file exist? (EllesmereUI's updates drop fonts: Expressway
+-- went in 2026-11; setting a missing font is an error that stops frames
+-- being built)
+local probe
+local function FontExists(path)
+    probe = probe or CreateFont("HUFFontProbe")
+    local ok, set = pcall(probe.SetFont, probe, path, 12, "")
+    return ok and set ~= false
+end
+
 function ns.LoadMedia()
     if Installed("EllesmereUI") then
         ns.ellesmere = true
         for _, name in ipairs(EUI_FONTS) do
+          if FontExists(EUI .. "fonts\\" .. EUI_FONT_FILES[name]) then
             -- EllesmereUI's own copy of a font HUF brings: listed as "(EUI)"
             local taken = false
             for _, f in ipairs(ns.fonts) do if f.name == name then taken = true end end
             local shown = taken and (name .. " (EUI)") or name
             ns.fonts[#ns.fonts + 1] = { name = shown, path = EUI .. "fonts\\" .. EUI_FONT_FILES[name], ellesmere = true }
+          end
         end
         for _, file in ipairs(EUI_TEXTURES) do
             local nice = file:gsub("%-", " "):gsub("(%a)([%w]*)", function(a, b) return a:upper() .. b end)
@@ -203,11 +215,16 @@ local function Lookup(list, name)
 end
 
 local DEFAULT_FONT = "Fonts\\FRIZQT__.TTF"
+local pathOK = {}           -- stored font path -> its file is there
 function ns.FontPath(name)
     if name == nil or name == "GLOBAL" then name = ns.db and ns.db.global.font end
     local e = Lookup(ns.fonts, name)
     if e then return e.path end
-    if type(name) == "string" and name:find("\\", 1, true) then return name end
+    -- a stored path (imported settings): only while the file is there
+    if type(name) == "string" and name:find("\\", 1, true) then
+        if pathOK[name] == nil then pathOK[name] = FontExists(name) end
+        if pathOK[name] then return name end
+    end
     return ns.fonts[1].path        -- a font that is gone (e.g. Expressway without EllesmereUI): HUF's default
 end
 
@@ -918,6 +935,28 @@ end
 
 ns.CharKey = CharKey
 
+-- Characters were once saved without their realm ("First Last-": the game gave
+-- an empty realm name then); with the realm they got a fresh "Default". Once:
+-- that old entry's profile goes to the full key (unless the character already
+-- uses another profile of its own), and the old entry goes. true = moved.
+function ns.MoveOldCharKey()
+    if not (HUFDB and HUFDB.chars) then return false end
+    local key, complete = CharKey()
+    local realm = GetRealmName and GetRealmName() or ""
+    if not complete or realm == "" then return false end
+    local old = key:sub(1, #key - #realm)          -- "First Last-"
+    local was = HUFDB.chars[old]
+    if old == key or was == nil then return false end
+    HUFDB.chars[old] = nil
+    local now = HUFDB.chars[key]
+    if type(was) == "string" and was ~= "Default" and HUFDB.profiles[was] and (now == nil or now == "Default") then
+        HUFDB.chars[key] = was
+        ns.Log("init", "profile of %s taken from its old entry: %s", key, was)
+        return true
+    end
+    return false
+end
+
 function ns.CurrentProfileName()
     return (HUFDB and HUFDB.chars[CharKey()]) or "Default"
 end
@@ -1476,12 +1515,25 @@ ns.On("ADDON_LOADED", function(name)
         end
         HUFDB.dataVersion = 28
     end
+    -- once (a marker of its own, not dataVersion: that number is the author's):
+    -- the stance bar back on where an EllesmereUI import had switched it off
+    if not HUFDB.stanceBarOn then
+        for _, p in pairs(HUFDB.profiles or {}) do
+            local st = type(p) == "table" and type(p.actionBars) == "table" and type(p.actionBars.bars) == "table"
+                and p.actionBars.bars.StanceBar
+            if type(st) == "table" and st.enabled == false then st.enabled = true end
+        end
+        HUFDB.stanceBarOn = true
+    end
     HUFDB.profiles = HUFDB.profiles or {}
     HUFDB.chars = HUFDB.chars or {}
+    ns.MoveOldCharKey()
     Activate(ns.CurrentProfileName())
 end)
 
 ns.On("PLAYER_LOGIN", function()
+    -- the last name may only be known now: the old entry's profile before any frame is built
+    if ns.MoveOldCharKey() then Activate(ns.CurrentProfileName()) end
     for _, fn in ipairs(loginFns) do
         local ok, err = pcall(fn)
         if not ok then ns.LogError("login", err) end

@@ -641,8 +641,31 @@ local AURA_POS = {
 }
 Frame.AURA_POS = AURA_POS
 
+-- buff rows whose purge filter or type mark only means something on enemies
+local PURGE_FILTERS = { PURGE = true, TEAM_PURGE = true, IMPORTANT_PURGE = true, AUTO_PURGE = true, MINE_PURGE = true }
+local function EnemyOnly(a)
+    return a and (PURGE_FILTERS[a.filter] or a.mark == "EDGE" or a.mark == "GLOW") and true or false
+end
+-- can you attack the frame's unit? (no unit / can't tell: yes, the setting as it is)
+local function Hostile(f)
+    local u = f.hunit
+    if not u or not ns.Safe(UnitExists, u) then return true end
+    local ok, can = pcall(UnitCanAttack, "player", u)
+    if not ok or can == nil or (issecretvalue and issecretvalue(can)) then return true end
+    return can and true or false
+end
+Frame.EnemyOnly, Frame.Hostile = EnemyOnly, Hostile
+
 local function AuraCfg(f, which)
     local a = f.s[which]
+    -- buffs on someone you can't attack: a purge filter would show the buffs an
+    -- enemy could dispel from them (with the golden glow): all buffs, no marks
+    local friendly = false
+    if which == "buffs" and EnemyOnly(a) then
+        f.auraHostile = Hostile(f)
+        friendly = not f.auraHostile
+    end
+    local filter = (friendly and PURGE_FILTERS[a.filter]) and "ALL" or a.filter
     local pos = AURA_POS[a.position] or AURA_POS.BELOW_LEFT
     local flow, growH = pos[3], pos[4]
     -- growth picked by hand: the first icon moves to the other side
@@ -655,15 +678,15 @@ local function AuraCfg(f, which)
         kind = which == "debuffs" and "HARMFUL" or "HELPFUL",
         mine = a.mine, size = a.size, gap = a.gap, perRow = a.perRow, rows = a.rows,
         countSize = a.countSize, timer = a.timer, timerText = a.timerText, timerSize = a.timerSize,
-        filter = a.filter, ccFirst = a.ccFirst, hideSated = a.hideSated,
+        filter = filter, ccFirst = a.ccFirst, hideSated = a.hideSated,
         borderSize = a.borderSize,
         dispelBorder = which == "debuffs" and a.dispelBorder
-                       or ((a.mark == "EDGE" or a.mark == "GLOW") and a.mark or false),
+                       or ((not friendly and (a.mark == "EDGE" or a.mark == "GLOW")) and a.mark or false),
         -- debuffs: the dispel filters show only removable ones (the glow); buffs: the purge filters
         glowAll = which == "debuffs" and a.glow and true or nil,
         purge = (which == "debuffs" and (a.filter == "DISPELLABLE" or a.filter == "TEAM" or a.filter == "AUTO_TEAM"))
-                or which ~= "debuffs" and (a.filter == "PURGE" or a.filter == "TEAM_PURGE" or a.filter == "IMPORTANT_PURGE"
-                                         or a.filter == "AUTO_PURGE"),
+                or which ~= "debuffs" and (filter == "PURGE" or filter == "TEAM_PURGE" or filter == "IMPORTANT_PURGE"
+                                         or filter == "AUTO_PURGE"),
         purgeSize = a.purgeSize, glowSize = a.glowSize,
         anchor = flow, growH = growH, growV = pos[5],
         point = { pos[1], f, pos[2], a.x + pos[6] * a.offset, a.y + pos[7] * a.offset },
@@ -1212,7 +1235,14 @@ end
 ns.UpdateUnit = UpdateUnit
 
 local function RefreshUnitAuras(unit)
-    ns.ForEachFrame(function(f) if f.hunit == unit then Frame.RefreshAuras(f) end end)
+    ns.ForEachFrame(function(f)
+        if f.hunit ~= unit then return end
+        -- friend <-> enemy: the buff row's purge filter / marks on or off
+        if f.auraRows and f.s and EnemyOnly(f.s.buffs) and Hostile(f) ~= f.auraHostile then
+            pcall(Frame.LayoutAuras, f)
+        end
+        Frame.RefreshAuras(f)
+    end)
 end
 
 ns.On("PLAYER_TARGET_CHANGED", function()
@@ -1220,6 +1250,12 @@ ns.On("PLAYER_TARGET_CHANGED", function()
     UpdateUnit("targettarget")
     RefreshUnitAuras("target")
     RefreshUnitAuras("targettarget")
+end)
+-- a duel, mind control, ...: the unit turned friend or enemy
+ns.On("UNIT_FACTION", function(unit)
+    if unit == "target" or unit == "targettarget" or unit == "focus" or unit == "focustarget" then
+        RefreshUnitAuras(unit)
+    end
 end)
 ns.On("UNIT_TARGET", function(unit)
     if unit == "target" then

@@ -150,6 +150,13 @@ local function Skin(b, scale, gap)
         -- the game draws its button art again (empty slot backgrounds after showing the
         -- grid, ...): hidden again right after
         if b.UpdateButtonArt then hooksecurefunc(b, "UpdateButtonArt", function(self) if AB.HideArt then AB.HideArt(self) end end) end
+        -- the game recolours the icon (usable / no mana): the range tint goes back on
+        if b.UpdateUsable then
+            hooksecurefunc(b, "UpdateUsable", function(self)
+                local q = skinned[self]
+                if q and q.oor and q.s and q.s.rangeTint and AB.RangeTint then AB.RangeTint(self) end
+            end)
+        end
         -- the slot behind the icon: flat and dark
         p.bg = b:CreateTexture(nil, "BACKGROUND", nil, -8)
         p.bg:SetAllPoints(b)
@@ -197,13 +204,47 @@ local function PlaceTexts(b)
     p.hotkey:SetJustifyH("RIGHT")
     -- a borrowed bar's own key (bars 9 / 10): the game's button doesn't know it
     if b.hufKey then p.hotkey:SetText(GetBindingText and GetBindingText(b.hufKey, true) or b.hufKey) p.hotkey:Show() end
+    -- a button without a key: the game writes its range dot (RANGE_INDICATOR) into the key
+    -- text, a character HUF's fonts don't have (an empty box): no dot (as EllesmereUI)
+    local t = p.hotkey:GetText()
+    if t and not (issecretvalue and issecretvalue(t)) and RANGE_INDICATOR and t == RANGE_INDICATOR then
+        p.hotkey:SetText("")
+    end
     local c = d.keyColor or { r = 1, g = 1, b = 1 }
     p.hotkey:SetTextColor(c.r, c.g, c.b)
+end
+
+-- out of range: the icon tinted (bar option rangeTint, colour rangeColor), from the game's
+-- own range check on its own buttons (ActionButton_UpdateRangeIndicator); in range again,
+-- the game's usable / no mana colours come back
+local function RangeTint(b)
+    local p = skinned[b]
+    if not (p and p.icon) then return end
+    if p.oor and p.s and p.s.rangeTint then
+        local c = DB().rangeColor or { r = 0.8, g = 0.1, b = 0.1 }
+        p.icon:SetVertexColor(c.r, c.g, c.b)
+        p.tinted = true
+    elseif p.tinted then
+        p.tinted = nil
+        if b.UpdateUsable then pcall(b.UpdateUsable, b) else p.icon:SetVertexColor(1, 1, 1) end
+    end
+end
+AB.RangeTint = RangeTint
+if ActionButton_UpdateRangeIndicator then
+    hooksecurefunc("ActionButton_UpdateRangeIndicator", function(b, checksRange, inRange)
+        local p = skinned[b]
+        if not p then return end
+        local secret = issecretvalue and (issecretvalue(checksRange) or issecretvalue(inRange))
+        p.oor = (not secret and checksRange and inRange == false) and true or false
+        RangeTint(b)
+    end)
 end
 
 local function Texts(b, s)
     local p = skinned[b]
     if not p then return end
+    p.s = s
+    RangeTint(b)      -- the option switched on / off
     local d = DB()
     local scale = b:GetScale() or 1
     if p.hotkey then
@@ -591,6 +632,8 @@ function AB.ConvertEllesmere(src, out)
         if type(eb) == "table" and type(s) == "table" then
             n = n + 1
             s.enabled = eb.enabled ~= false and not eb.alwaysHidden
+            -- the stance bar stays on: off in HUF is Blizzard's bar, never Ellesmere's hidden one
+            if info.stance then s.enabled = true end
             -- Ellesmere uses its override counts first (what its bar shows)
             s.buttons = math.max(1, math.min(info.count, math.floor(Num(eb.overrideNumIcons, Num(eb.numIcons, info.count)) + 0.5)))
             local rows = math.max(1, math.floor(Num(eb.overrideNumRows, Num(eb.numRows, 1)) + 0.5))
@@ -608,6 +651,7 @@ function AB.ConvertEllesmere(src, out)
             s.mouseover = eb.mouseoverEnabled and true or false
             s.hideHotkey = eb.hideKeybind and true or false
             s.hideMacro = eb.hideMacroText and true or false
+            s.rangeTint = eb.outOfRangeColoring and true or false
             local p = type(src.barPositions) == "table" and src.barPositions[info.key]
             if type(p) == "table" and type(p.x) == "number" and type(p.y) == "number" then
                 s.point = { p.point or "CENTER", p.relPoint or "CENTER", math.floor(p.x + 0.5), math.floor(p.y + 0.5) }
@@ -664,6 +708,8 @@ function AB.ConvertEllesmere(src, out)
         if type(src.slotBgOpacity) == "number" then out.slotAlpha = math.max(0, math.min(1, src.slotBgOpacity / 100)) end
         out.keySize = math.max(6, math.min(24, math.floor(Num(main.keybindFontSize, 12) + 0.5)))
         out.countSize = math.max(6, math.min(24, math.floor(Num(main.countFontSize, 14) + 0.5)))
+        local rc = main.outOfRangeColor
+        if type(rc) == "table" and type(rc.r) == "number" then out.rangeColor = { r = rc.r, g = rc.g, b = rc.b } end
         local kc = main.keybindFontColor
         if type(kc) == "table" and type(kc.r) == "number" then out.keyColor = { r = kc.r, g = kc.g, b = kc.b } end
         out.border = main.borderEnabled == false and 0 or math.max(0, math.min(3, math.floor(Num(main.borderSize, 1) + 0.5)))

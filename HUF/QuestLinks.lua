@@ -38,7 +38,7 @@ end
 
 local function Hex(c) return ("|cff%02x%02x%02x"):format(math.floor(c.r * 255), math.floor(c.g * 255), math.floor(c.b * 255)) end
 local function LevelHex(level)
-    local c = (tonumber(level) or 0) > 0 and ns.LevelColor and ns.LevelColor(tonumber(level))
+    local c = (tonumber(level) or 0) > 0 and ns.LevelColor and ns.LevelColor(tonumber(level), true)
     return c and Hex(c) or "|cffffd100"
 end
 

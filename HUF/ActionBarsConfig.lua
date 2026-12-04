@@ -55,6 +55,9 @@ local function BarsTab(f)
     L:Check("Hide key bindings", gh, sh)
     local gn, sn = Opt("hideMacro")
     L:Check("Hide macro names", gn, sn)
+    local gr, sr = Opt("rangeTint")
+    L:Check("Red when out of range", gr, sr,
+        "The icon turns red while your target is out of the spell's range (the colour below, under Look).")
     local keys = UI.Label(f, "")
     keys:SetWidth(COL_W)
     keys:SetJustifyH("LEFT")
@@ -86,6 +89,8 @@ local function BarsTab(f)
         "The borders reach over the spacing, so the lines between the buttons are solid (as EllesmereUI's bars). Off: a thin border on each button and see-through gaps.")
     R:Slider("Key text size", 6, 24, 1, function() return D().keySize end, function(v) D().keySize = v end)
     R:Color("Key text colour", function() return D().keyColor end, function(c) D().keyColor = c end)
+    R:Color("Out of range colour", function() return D().rangeColor or { r = 0.8, g = 0.1, b = 0.1 } end,
+        function(c) D().rangeColor = c end)
     R:Slider("Stack count size", 6, 24, 1, function() return D().countSize end, function(v) D().countSize = v end)
     -- EllesmereUI: only when there is something to import - EllesmereUI itself, or the copy HUF
     -- kept of its action bars while it was on

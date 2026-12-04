@@ -342,26 +342,11 @@ Type("system", {
         tt:SetText("System")
         local _, _, home, world = GetNetStats()
         Line(tt, "Latency home / world", ("%d / %d ms"):format(home or 0, world or 0))
-        if UpdateAddOnMemoryUsage then pcall(UpdateAddOnMemoryUsage) end
-        local list, total = {}, 0
-        local num = (AddOns.GetNumAddOns or GetNumAddOns)() or 0
-        for i = 1, num do
-            local kb = Safe(GetAddOnMemoryUsage, i)
-            if kb and kb > 0 then
-                local name = (AddOns.GetAddOnInfo or GetAddOnInfo)(i)
-                list[#list + 1] = { name = name, kb = kb }
-                total = total + kb
-            end
-        end
-        table.sort(list, function(a, b) return a.kb > b.kb end)
-        Line(tt, "Addon memory", ("%.1f MB"):format(total / 1024))
-        for i = 1, math.min(10, #list) do
-            local e = list[i]
-            Line(tt, "  " .. e.name, e.kb > 1024 and ("%.1f MB"):format(e.kb / 1024) or ("%d KB"):format(e.kb))
-        end
+        BL.MemoryLines(tt, 10)
+        tt:AddLine(" ")
         Line(tt, "Click: free unused memory.")
     end,
-    Click = function() collectgarbage("collect") end,
+    Click = function() BL.FreeMemory() end,
 })
 
 ---------------------------------------------------------------------------

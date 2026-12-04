@@ -92,6 +92,39 @@ local function Latency(mode)
     return home
 end
 
+-- the addons using the most memory, by their titles (the FPS and System blocks' tooltips)
+local function MemorySize(kb)
+    if kb >= 1024 then return ("%.2f MB"):format(kb / 1024) end
+    return ("%d KB"):format(math.floor(kb + 0.5))
+end
+function BL.MemoryLines(tt, n)
+    if UpdateAddOnMemoryUsage then pcall(UpdateAddOnMemoryUsage) end
+    local A = C_AddOns or {}
+    local count = (A.GetNumAddOns or GetNumAddOns)() or 0
+    local list, total = {}, 0
+    for i = 1, count do
+        local ok, kb = pcall(GetAddOnMemoryUsage, i)
+        if ok and type(kb) == "number" and kb > 0 then
+            local name, title = (A.GetAddOnInfo or GetAddOnInfo)(i)
+            list[#list + 1] = { title = (type(title) == "string" and title ~= "") and title or name, kb = kb }
+            total = total + kb
+        end
+    end
+    table.sort(list, function(a, b) return a.kb > b.kb end)
+    tt:AddLine(" ")
+    tt:AddDoubleLine("Memory usage", MemorySize(total), 1, 1, 1, 1, 1, 1)
+    for i = 1, math.min(n or 10, #list) do
+        tt:AddDoubleLine(list[i].title, MemorySize(list[i].kb), 1, 1, 1, 1, 1, 1)
+    end
+end
+-- a full garbage collection; how much it freed, in chat
+function BL.FreeMemory()
+    local before = collectgarbage("count")
+    collectgarbage("collect")
+    local freed = math.max(0, before - collectgarbage("count"))
+    ns.Print("Memory cleaned up: %s freed.", MemorySize(freed))
+end
+
 ---------------------------------------------------------------------------
 -- The types
 ---------------------------------------------------------------------------
@@ -120,6 +153,12 @@ Type("fps", {
         Line(tt, "Frames per second", math.floor((GetFramerate() or 0) + 0.5))
         Line(tt, "Latency, home", Latency("HOME") .. " ms")
         Line(tt, "Latency, world", Latency("WORLD") .. " ms")
+        BL.MemoryLines(tt, 10)
+        tt:AddLine(" ")
+        tt:AddDoubleLine("Shift + left click:", "Free unused memory", 0.7, 0.7, 0.7, 1, 1, 1)
+    end,
+    Click = function(_, button)
+        if button == "LeftButton" and IsShiftKeyDown() then BL.FreeMemory() end
     end,
 })
 
