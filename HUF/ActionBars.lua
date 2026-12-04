@@ -154,7 +154,7 @@ local function Skin(b, scale, gap)
         if b.UpdateUsable then
             hooksecurefunc(b, "UpdateUsable", function(self)
                 local q = skinned[self]
-                if q and q.oor and q.s and q.s.rangeTint and AB.RangeTint then AB.RangeTint(self) end
+                if q and q.oor and DB().rangeTint and AB.RangeTint then AB.RangeTint(self) end
             end)
         end
         -- the slot behind the icon: flat and dark
@@ -214,13 +214,13 @@ local function PlaceTexts(b)
     p.hotkey:SetTextColor(c.r, c.g, c.b)
 end
 
--- out of range: the icon tinted (bar option rangeTint, colour rangeColor), from the game's
+-- out of range: the icon tinted (rangeTint, every bar; colour rangeColor), from the game's
 -- own range check on its own buttons (ActionButton_UpdateRangeIndicator); in range again,
 -- the game's usable / no mana colours come back
 local function RangeTint(b)
     local p = skinned[b]
     if not (p and p.icon) then return end
-    if p.oor and p.s and p.s.rangeTint then
+    if p.oor and DB().rangeTint then
         local c = DB().rangeColor or { r = 0.8, g = 0.1, b = 0.1 }
         p.icon:SetVertexColor(c.r, c.g, c.b)
         p.tinted = true
@@ -230,6 +230,7 @@ local function RangeTint(b)
     end
 end
 AB.RangeTint = RangeTint
+function AB.RangeTintAll() for b in pairs(skinned) do RangeTint(b) end end
 if ActionButton_UpdateRangeIndicator then
     hooksecurefunc("ActionButton_UpdateRangeIndicator", function(b, checksRange, inRange)
         local p = skinned[b]
@@ -651,7 +652,7 @@ function AB.ConvertEllesmere(src, out)
             s.mouseover = eb.mouseoverEnabled and true or false
             s.hideHotkey = eb.hideKeybind and true or false
             s.hideMacro = eb.hideMacroText and true or false
-            s.rangeTint = eb.outOfRangeColoring and true or false
+            if eb.outOfRangeColoring then out.rangeTint = true end      -- on for every bar if any had it
             local p = type(src.barPositions) == "table" and src.barPositions[info.key]
             if type(p) == "table" and type(p.x) == "number" and type(p.y) == "number" then
                 s.point = { p.point or "CENTER", p.relPoint or "CENTER", math.floor(p.x + 0.5), math.floor(p.y + 0.5) }
