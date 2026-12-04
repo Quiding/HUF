@@ -610,7 +610,16 @@ local function Item(i)
     end
     b.iconText:Hide()
     b.icon:SetVertexColor(1, 1, 1)
+    b.type = nil                -- MMT's reward pre-selection looks at .type / GetID
+    b:SetID(0)
     return b
+end
+
+-- MMT's "Reward Pre-Selection" (NPC Replay): right-click a choice reward to pick
+-- the team members that take it; MMT draws their names under the button
+local function MMTPresel()
+    local m = ns.Bridge and ns.Bridge.MMT and ns.Bridge.MMT()
+    if m and type(m.HookRewardButton) == "function" and type(m.RewardPreselOn) == "function" then return m end
 end
 
 local function Money(c)
@@ -740,12 +749,19 @@ local function DrawDetails()
         end
         local function Items(kind, count, info)
             local col = 0
+            -- room under each row for MMT's names of the members that take a choice
+            local mmt = kind == "choice" and count > 1 and MMTPresel()
+            local room = (mmt and select(2, pcall(mmt.RewardPreselOn)) == true) and 12 or 0
             for i = 1, count do
                 local name, tex, num, quality, _, itemID = info(i)
                 if name or tex then
                     k = k + 1
                     local b = Item(k)
                     b.kind, b.idx, b.questID, b.itemID = kind, i, id, itemID
+                    b.type = kind
+                    b:SetID(i)
+                    local mmt = MMTPresel()
+                    if mmt then pcall(mmt.HookRewardButton, b) end
                     b.icon:SetTexture(tex)
                     b.count:SetText((num and num > 1) and num or "")
                     b.name:SetText(name or "")
@@ -754,10 +770,10 @@ local function DrawDetails()
                     if qc then b.iconEdge:Color(qc.r, qc.g, qc.b, 1) else b.iconEdge:Color(0.4, 0.4, 0.4, 1) end
                     Place(b, col)
                     col = col + 1
-                    if col == 2 then col = 0 y = y + REWARD_H + 4 end
+                    if col == 2 then col = 0 y = y + REWARD_H + 4 + room end
                 end
             end
-            if col > 0 then y = y + REWARD_H + 4 end
+            if col > 0 then y = y + REWARD_H + 4 + room end
             y = y + 2
         end
         local function Sub(text)
@@ -798,6 +814,8 @@ local function DrawDetails()
     end
     frame.detailChild:SetHeight(math.max(y + 10, 10))
     frame.detail:SetVerticalScroll(0)
+    local mmt = MMTPresel()
+    if mmt and type(mmt.RefreshRewardPresel) == "function" then C_Timer.After(0, function() pcall(mmt.RefreshRewardPresel) end) end
 end
 
 function QL.Refresh()
