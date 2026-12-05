@@ -103,6 +103,18 @@ local function Build()
     bar.bg = bar:CreateTexture(nil, "BACKGROUND")
     bar.bg:SetAllPoints()
     bar.border = ns.UI.Border(bar, 0, 0, 0, 1)
+    -- the free bars' looks (soft ends, a picture under a darkness): ApplyLook below
+    bar.fadeL = bar:CreateTexture(nil, "BACKGROUND")
+    bar.fadeL:SetPoint("TOPLEFT") bar.fadeL:SetPoint("BOTTOMLEFT")
+    bar.fadeR = bar:CreateTexture(nil, "BACKGROUND")
+    bar.fadeR:SetPoint("TOPRIGHT") bar.fadeR:SetPoint("BOTTOMRIGHT")
+    bar.fadeL:Hide() bar.fadeR:Hide()
+    bar.art = bar:CreateTexture(nil, "BACKGROUND", nil, -8)
+    bar.art:SetAllPoints()
+    bar.art:Hide()
+    bar.overlay = bar:CreateTexture(nil, "BACKGROUND", nil, -7)
+    bar.overlay:SetAllPoints()
+    bar.overlay:Hide()
     -- the tracking button's slot at the left end (Minimap places it there)
     bar.slot = CreateFrame("Frame", nil, bar)
     bar.slot.bg = bar.slot:CreateTexture(nil, "BACKGROUND", nil, 1)
@@ -240,7 +252,17 @@ function DB.Apply()
     e[3]:SetWidth(math.max(1, bs)); e[4]:SetWidth(math.max(1, bs))
     bar:SetHeight(s.height)
     local c = s.bgColor
-    bar.bg:SetColorTexture(c.r, c.g, c.b, s.bgAlpha)
+    -- the same looks as the free data bars (Solid / Soft / Picture / EllesmereUI's)
+    if DB.ApplyLook then
+        DB.ApplyLook({ frame = bar }, { look = s.look or "FLAT", bgColor = c, bgAlpha = s.bgAlpha,
+            softAlpha = s.softAlpha, picture = s.picture, borderSize = bs, artOpacity = s.artOpacity,
+            width = (Minimap:GetWidth() or 140) + 2 * mb, height = s.height })
+        -- its own line thickness (in UI units, matching the map's border)
+        e[1]:SetHeight(math.max(1, bs)); e[2]:SetHeight(math.max(1, bs))
+        e[3]:SetWidth(math.max(1, bs)); e[4]:SetWidth(math.max(1, bs))
+    else
+        bar.bg:SetColorTexture(c.r, c.g, c.b, s.bgAlpha)
+    end
     bar.border:SetShown((s.borderSize or 0) > 0)
     for _, b in pairs(blocks) do
         ns.ApplyFont(b.text, "GLOBAL", s.fontSize, "GLOBAL")
@@ -598,6 +620,8 @@ local function ApplyLook(rec, cfg)
     e[1]:SetHeight(t); e[2]:SetHeight(t)
     e[3]:SetWidth(t); e[4]:SetWidth(t)
 end
+
+DB.ApplyLook = ApplyLook      -- the minimap data bar uses it too
 
 local function BarFrame(cfg)
     local rec = recs[cfg]

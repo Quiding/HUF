@@ -87,8 +87,21 @@ function ns.DataBarsTab(f)
     }, Opt("position"))
     L:Slider("Height", 14, 40, 1, Opt("height"))
     L:Slider("Space to the map", 0, 10, 1, Opt("gap"))
-    L:Color("Background colour", Opt("bgColor"))
-    L:Slider("Background opacity", 0, 1, 0.05, function() return D().bgAlpha end, function(v) D().bgAlpha = v end, "%.2f")
+    L:Cycle("Look", {
+        { value = "FLAT", text = "Solid" },
+        { value = "SOFT", text = "Soft (see-through, faded ends)" },
+        { value = "PICTURE", text = "Picture (below)" },
+        { value = "EUI", text = "EllesmereUI's background (else the picture)" },
+    }, function() return D().look or "FLAT" end, function(v) D().look = v end,
+        "The same looks as the other data bars, so the minimap bar can match them.")
+    local mmPictures = {}
+    for _, b in ipairs(ns.backgrounds or {}) do
+        if b.path then mmPictures[#mmPictures + 1] = { value = b.name, text = b.name } end
+    end
+    L:Cycle("Picture", mmPictures, function() return D().picture or "Carbon" end, function(v) D().picture = v end)
+    L:Color("Background colour (solid)", Opt("bgColor"))
+    L:Slider("Background opacity (solid)", 0, 1, 0.05, function() return D().bgAlpha end, function(v) D().bgAlpha = v end, "%.2f")
+    L:Slider("Darkness (soft / picture)", 0, 1, 0.05, function() return D().softAlpha or 0.5 end, function(v) D().softAlpha = v end, "%.2f")
     L:Slider("Line around it", 0, 2, 1, Opt("borderSize"))
 
     local R = UI.Column(f, COL2_X, -28, COL_W)
