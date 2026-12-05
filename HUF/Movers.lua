@@ -1077,6 +1077,12 @@ local function BoxSpecs()
                 end,
                 step = function() return 1, math.max(1, c().maxRows) end,
             } }
+        -- the valuable loot alert, while it is placed "where I move it"
+        list.lootalert = { label = "Valuable loot alert", page = "general",
+            on = function() return c().enabled and (c().alertAH or c().alertVendor) and c().alertWhere == "CUSTOM" end,
+            point = function() return c().alertPoint end,
+            size = function() return c().width, 3 * c().height + 2 * (c().spacing or 2) end,
+            apply = function() if LF.PlaceAlert then LF.PlaceAlert() end end }
     end
     local DM = ns.DamageMeter
     if DM and DM.Windows and ns.db.damageMeter then
