@@ -212,11 +212,11 @@ ns.RegisterPage("lootfeed", "Loot Feed", "hidden", function(page)
     }, G("alertWhere"), Re("alertWhere"), "Where the alert shows: with the raid warnings (right under their text, and along if another addon moves them), at the top of the screen, or \"Where I move it\": move it in unlock mode (/huf unlock).")
     local bColor
     V:Cycle("Border", {
-        { value = "COLOR", text = "Colour (below)" },
         { value = "QUALITY", text = "Item quality colour" },
+        { value = "COLOR", text = "Colour (below)" },
         { value = "OFF", text = "Off" },
     }, G("alertBorder"), function(v) C().alertBorder = v UI.SetActive(bColor, v == "COLOR") if ns.LootFeed then ns.LootFeed.Apply() end end,
-        "The border around the alert: a colour of your own (blue by default), the item's quality colour (green, blue, purple ...), or none.")
+        "The border around the alert: the item's quality colour (green, blue, purple ...), a colour of your own, or none.")
     bColor = Tip(V:Color("Border colour", Opt("alertColor")), "Border colour", "The alert's border while Border is \"Colour\".")
     local glowSz
     V:Cycle("Border style", {
@@ -232,7 +232,7 @@ ns.RegisterPage("lootfeed", "Loot Feed", "hidden", function(page)
     V:Check("Pulsing border", G("alertPulse"), Re("alertPulse"), "The border (line and glow) pulses while the alert shows.")
     V:Check("Sound", G("alertSound"), S("alertSound"), "A sound with each alert.")
     table.insert(page.widgets, { Refresh = function()
-        UI.SetActive(bColor, (C().alertBorder or "COLOR") == "COLOR")
+        UI.SetActive(bColor, (C().alertBorder or "QUALITY") == "COLOR")
         UI.SetActive(glowSz, (C().alertStyle or "LINE") ~= "LINE")
         UI.SetActive(ahOn, ns.LootFeed and ns.LootFeed.HasAuctionator() or false)
         UI.SetActive(ahMin, C().alertAH and true or false)

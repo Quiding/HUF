@@ -648,7 +648,7 @@ local function BuildDefaults()
             alertAH = false, alertAHMin = 10, alertVendor = false, alertVendorMin = 1,
             alertWhere = "RAID",        -- RAID (with the raid warnings, just under their text) | TOP (top centre) | CUSTOM (alertPoint, unlock mode)
             alertPoint = { "TOP", "TOP", 0, -120 },
-            alertBorder = "COLOR",      -- COLOR (alertColor) | QUALITY (the item's) | OFF
+            alertBorder = "QUALITY",    -- QUALITY (the item's rarity colour) | COLOR (alertColor) | OFF
             alertColor = C(0.25, 0.55, 1.00), alertBorderSize = 2, alertSound = true,
             alertStyle = "LINE",        -- LINE | GLOW (soft, fading outward) | BOTH
             alertGlowSize = 10, alertPulse = false,

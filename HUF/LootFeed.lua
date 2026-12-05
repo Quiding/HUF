@@ -340,8 +340,8 @@ end
 -- Valuable loot alert (options alertAH / alertVendor): an item whose looted count is worth at
 -- least alertAHMin gold at the auction house (Auctionator's price) or alertVendorMin gold at a
 -- vendor also shows as a row of its own - at the top of the screen, under the raid warnings or
--- where it was moved (alertWhere TOP | RAID | CUSTOM) - with a border (alertBorder: COLOR in
--- alertColor, blue by default | QUALITY in the item's quality colour | OFF) of alertBorderSize px.
+-- where it was moved (alertWhere RAID | TOP | CUSTOM) - with a border (alertBorder: QUALITY, the default, | COLOR in
+-- alertColor | OFF) of alertBorderSize px.
 ---------------------------------------------------------------------------
 local ALERT_ROWS, ALERT_EXTRA = 3, 3   -- rows at once, s longer than the feed's
 local function AlertEdge() return math.max(1, tonumber(Cfg().alertBorderSize) or 2) end
@@ -446,7 +446,7 @@ end
 
 local function AlertBorder(row)
     local c = Cfg()
-    local mode = c.alertBorder or "COLOR"
+    local mode = c.alertBorder or "QUALITY"
     for _, tex in ipairs(row.edges) do tex:Hide() end      -- (the feed's quality border: not on an alert)
     local fx = AlertFx(row)
     if mode == "OFF" then fx.pulse:Stop() fx:Hide() return end
@@ -948,6 +948,12 @@ end
 function LF.Apply()
     if not ns.db then return end
     local c = Cfg()
+    -- the alert border's default became the rarity colour: once, a saved blue (the old default) follows
+    -- (alertBorderV is not in the defaults, so it is only set here)
+    if c.alertBorderV ~= 2 then
+        if c.alertBorder == "COLOR" then c.alertBorder = "QUALITY" end
+        c.alertBorderV = 2
+    end
     events:UnregisterAllEvents()
     if c.fastLoot then events:RegisterEvent("LOOT_READY") end
     if c.enabled then
