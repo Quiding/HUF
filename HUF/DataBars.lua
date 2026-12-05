@@ -282,6 +282,8 @@ DB.BAR_DEFAULTS = {
     point = "CENTER", relPoint = "CENTER", x = 0, y = -200,
     width = 185, height = 22,
     look = "FLAT",              -- FLAT (solid colour, a line around it) | SOFT (dark, see-through, faded ends)
+                                -- | PICTURE (a background picture, `picture`, under the darkness) | EUI
+    picture = "Carbon",         -- PICTURE: one of HUF's backgrounds (its own or the game's)
     bgColor = { r = 0.067, g = 0.067, b = 0.067 }, bgAlpha = 0.95, softAlpha = 0.5,
     borderSize = 1,
     visibility = "ALWAYS",      -- ALWAYS | COMBAT | NOCOMBAT | HOVER | NEVER
@@ -531,12 +533,29 @@ local function ApplyLook(rec, cfg)
     local f = rec.frame
     local c = cfg.bgColor
     f.bg:ClearAllPoints()
-    local art = cfg.look == "EUI" and ns.ellesmere
+    -- EllesmereUI's picture while it is installed; without it (or look PICTURE) one of
+    -- HUF's backgrounds, so an EllesmereUI look keeps a picture after it is removed
+    local eui = cfg.look == "EUI" and ns.ellesmere
+    local pic = not eui and (cfg.look == "PICTURE" or cfg.look == "EUI")
+        and ns.Background and ns.Background(cfg.picture or "Carbon")
+    if pic and not pic.path then pic = nil end
+    local art = eui or pic
     f.art:SetShown(art and true or false)
     f.overlay:SetShown(art and true or false)
     if art then
-        f.art:SetTexture(EUI_ART)
-        ArtCoords(f.art, cfg.width, cfg.height)
+        if eui then
+            f.art:SetTexture(EUI_ART)
+            f.art:SetHorizTile(false) f.art:SetVertTile(false)
+            ArtCoords(f.art, cfg.width, cfg.height)
+        elseif pic.tile then
+            f.art:SetTexture(pic.path, "REPEAT", "REPEAT")
+            f.art:SetHorizTile(true) f.art:SetVertTile(true)
+            f.art:SetTexCoord(0, 1, 0, 1)
+        else
+            f.art:SetTexture(pic.path)
+            f.art:SetHorizTile(false) f.art:SetVertTile(false)
+            f.art:SetTexCoord(0, 1, 0, 1)
+        end
         f.art:SetAlpha(cfg.artOpacity or 1)
         f.overlay:SetColorTexture(0, 0, 0, cfg.softAlpha or 0.5)
         f.overlay:SetAlpha(cfg.artOpacity or 1)

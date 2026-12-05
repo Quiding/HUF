@@ -164,13 +164,20 @@ local function BarsPage(f)
     R:Cycle("Look", {
         { value = "FLAT", text = "Solid" },
         { value = "SOFT", text = "Soft (see-through, faded ends)" },
-        { value = "EUI", text = "EllesmereUI's background (when installed)" },
+        { value = "PICTURE", text = "Picture (below)" },
+        { value = "EUI", text = "EllesmereUI's background (else the picture)" },
     }, BOpt("look"))
+    local pictures = {}
+    for _, b in ipairs(ns.backgrounds or {}) do
+        if b.path then pictures[#pictures + 1] = { value = b.name, text = b.name } end
+    end
+    R:Cycle("Picture", pictures, function() local g = BOpt("picture") return g() or "Carbon" end, select(2, BOpt("picture")),
+        "The background picture of the looks Picture and EllesmereUI (while EllesmereUI isn't installed): HUF's own or the game's.")
     R:Color("Background colour (solid)", BOpt("bgColor"))
     local ga, sa = BOpt("bgAlpha")
     R:Slider("Background opacity (solid)", 0, 1, 0.05, ga, sa, "%.2f")
     local gs, ss = BOpt("softAlpha")
-    R:Slider("Darkness (soft / EllesmereUI)", 0, 1, 0.05, gs, ss, "%.2f")
+    R:Slider("Darkness (soft / picture)", 0, 1, 0.05, gs, ss, "%.2f")
     R:Slider("Line around it", 0, 2, 1, BOpt("borderSize"))
     R:Header("Blocks")
     R:Cycle("Spacing", {

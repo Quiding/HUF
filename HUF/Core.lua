@@ -211,8 +211,21 @@ function ns.FontPath(name)
     return ns.fonts[1].path        -- a font that is gone (e.g. Expressway without EllesmereUI): HUF's default
 end
 
+-- EllesmereUI's bar textures (saved as "EUI <name>") while EllesmereUI isn't
+-- installed: HUF's closest own texture instead of a flat fill (the saved choice
+-- stays, so EllesmereUI's comes back with it)
+local EUI_STANDIN = {
+    atrocity = "Smooth", beautiful = "Gloss", divide = "Bevel", fade = "Fade", ["fade-right"] = "Fade",
+    glass = "Gloss", ["gradient-bt"] = "Smooth", ["gradient-lr"] = "Smooth", ["gradient-rl"] = "Smooth",
+    ["gradient-sharp"] = "Bevel", ["gradient-tb"] = "Smooth", matte = "Matte", plating = "Brushed",
+    sheer = "Soft", melli = "Smooth",
+}
 function ns.TexturePath(name)
     local e = Lookup(ns.textures, name)
+    if not e and type(name) == "string" and name:find("^EUI ") then
+        local key = name:sub(5):lower():gsub(" ", "-")
+        e = Lookup(ns.textures, EUI_STANDIN[key] or "Flat")
+    end
     return e and e.path or "Interface\\Buttons\\WHITE8X8"
 end
 
