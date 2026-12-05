@@ -650,6 +650,8 @@ local function BuildDefaults()
             alertPoint = { "TOP", "TOP", 0, -120 },
             alertBorder = "COLOR",      -- COLOR (alertColor) | QUALITY (the item's) | OFF
             alertColor = C(0.25, 0.55, 1.00), alertBorderSize = 2, alertSound = true,
+            alertStyle = "LINE",        -- LINE | GLOW (soft, fading outward) | BOTH
+            alertGlowSize = 10, alertPulse = false,
         },
         -- UI scale below the game's 0.64 (UIScale.lua); off: the game's own UI Scale
         uiScale = { enabled = false, scale = 0.64 },

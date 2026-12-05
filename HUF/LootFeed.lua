@@ -368,15 +368,19 @@ end
 
 local function AlertLayout()
     local c = Cfg()
+    -- room for the border (and the glow) between two alerts
+    local pad = AlertEdge()
+    if (c.alertStyle or "LINE") ~= "LINE" then pad = math.max(pad, tonumber(c.alertGlowSize) or 10) end
     for i, row in ipairs(alertActive) do
         row:ClearAllPoints()
-        row:SetPoint("TOP", alert, "TOP", 0, -(i - 1) * (c.height + (c.spacing or 2) + 2 * AlertEdge()))
+        row:SetPoint("TOP", alert, "TOP", 0, -(i - 1) * (c.height + (c.spacing or 2) + 2 * pad))
     end
 end
 
 local function AlertRelease(i)
     local row = table.remove(alertActive, i)
     row:Hide()
+    if row.alertFx then row.alertFx.pulse:Stop() row.alertFx:Hide() end   -- (the row goes back to the feed)
     if row.hover and GameTooltip:IsOwned(row) then GameTooltip:Hide() end
     row.key, row.data, row.hover = nil, nil, nil
     row:EnableMouse(false)
@@ -402,14 +406,50 @@ local function AlertUpdate()
     if #alertActive == 0 then alert:SetScript("OnUpdate", nil) end
 end
 
--- the alert border: around the row (outside it), in alertColor or the item's quality colour
+-- the alert's border effects, on a frame of their own over the row (so they pulse together):
+-- a line (alertBorderSize px) and / or a soft glow fading outward (alertGlowSize px),
+-- alertStyle LINE | GLOW | BOTH, pulsing with alertPulse
+local WHITE = "Interface\Buttons\WHITE8X8"
+
+local function Gradient(tex, orient, r, g, b, a1, a2)
+    tex:SetTexture(WHITE)
+    tex:SetBlendMode("ADD")
+    if CreateColor and tex.SetGradient then
+        local ok = pcall(tex.SetGradient, tex, orient, CreateColor(r, g, b, a1), CreateColor(r, g, b, a2))
+        if ok then return end
+    end
+    if tex.SetGradientAlpha then pcall(tex.SetGradientAlpha, tex, orient, r, g, b, a1, r, g, b, a2) return end
+    tex:SetVertexColor(r, g, b, (a1 + a2) / 2)
+end
+
+local function AlertFx(row)
+    local fx = row.alertFx
+    if fx then return fx end
+    fx = CreateFrame("Frame", nil, row)
+    fx:SetAllPoints(row)
+    fx:SetFrameLevel(row:GetFrameLevel() + 2)
+    fx.line, fx.glow = {}, {}
+    for k = 1, 4 do
+        fx.line[k] = fx:CreateTexture(nil, "OVERLAY", nil, 7)
+        fx.glow[k] = fx:CreateTexture(nil, "BACKGROUND")
+    end
+    local ag = fx:CreateAnimationGroup()
+    local a = ag:CreateAnimation("Alpha")
+    a:SetFromAlpha(1) a:SetToAlpha(0.25)
+    a:SetDuration(0.55)
+    if a.SetSmoothing then a:SetSmoothing("IN_OUT") end
+    ag:SetLooping("BOUNCE")
+    fx.pulse = ag
+    row.alertFx = fx
+    return fx
+end
+
 local function AlertBorder(row)
     local c = Cfg()
-    local mode, e, t = c.alertBorder or "COLOR", row.edges, AlertEdge()
-    if mode == "OFF" then
-        for _, tex in ipairs(e) do tex:Hide() end
-        return
-    end
+    local mode = c.alertBorder or "COLOR"
+    for _, tex in ipairs(row.edges) do tex:Hide() end      -- (the feed's quality border: not on an alert)
+    local fx = AlertFx(row)
+    if mode == "OFF" then fx.pulse:Stop() fx:Hide() return end
     local r, g, b
     if mode == "QUALITY" then
         r, g, b = row.r or 1, row.g or 1, row.b or 1
@@ -417,11 +457,35 @@ local function AlertBorder(row)
         local col = c.alertColor or { r = 0.25, g = 0.55, b = 1 }
         r, g, b = col.r, col.g, col.b
     end
-    for _, tex in ipairs(e) do tex:ClearAllPoints() tex:Show() tex:SetColorTexture(r, g, b, 1) end
+    local style = c.alertStyle or "LINE"
+    -- the line, outside the row
+    local e, t = fx.line, AlertEdge()
+    for _, tex in ipairs(e) do tex:ClearAllPoints() tex:SetShown(style ~= "GLOW") tex:SetColorTexture(r, g, b, 1) end
     e[1]:SetPoint("TOPLEFT", row, "TOPLEFT", -t, t) e[1]:SetPoint("TOPRIGHT", row, "TOPRIGHT", t, t) e[1]:SetHeight(t)
     e[2]:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", -t, -t) e[2]:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", t, -t) e[2]:SetHeight(t)
     e[3]:SetPoint("TOPLEFT", e[1], "BOTTOMLEFT") e[3]:SetPoint("BOTTOMLEFT", e[2], "TOPLEFT") e[3]:SetWidth(t)
     e[4]:SetPoint("TOPRIGHT", e[1], "BOTTOMRIGHT") e[4]:SetPoint("BOTTOMRIGHT", e[2], "TOPRIGHT") e[4]:SetWidth(t)
+    -- the glow: strong at the row's edge, gone G px out (the top / bottom ones reach over the corners)
+    local G = math.max(2, tonumber(c.alertGlowSize) or 10)
+    local gl = fx.glow
+    for _, tex in ipairs(gl) do tex:ClearAllPoints() tex:SetShown(style ~= "LINE") end
+    if style ~= "LINE" then
+        gl[1]:SetPoint("BOTTOMLEFT", row, "TOPLEFT", -G, 0) gl[1]:SetPoint("BOTTOMRIGHT", row, "TOPRIGHT", G, 0) gl[1]:SetHeight(G)
+        Gradient(gl[1], "VERTICAL", r, g, b, 0.9, 0)
+        gl[2]:SetPoint("TOPLEFT", row, "BOTTOMLEFT", -G, 0) gl[2]:SetPoint("TOPRIGHT", row, "BOTTOMRIGHT", G, 0) gl[2]:SetHeight(G)
+        Gradient(gl[2], "VERTICAL", r, g, b, 0, 0.9)
+        gl[3]:SetPoint("TOPRIGHT", row, "TOPLEFT", 0, 0) gl[3]:SetPoint("BOTTOMRIGHT", row, "BOTTOMLEFT", 0, 0) gl[3]:SetWidth(G)
+        Gradient(gl[3], "HORIZONTAL", r, g, b, 0, 0.9)
+        gl[4]:SetPoint("TOPLEFT", row, "TOPRIGHT", 0, 0) gl[4]:SetPoint("BOTTOMLEFT", row, "BOTTOMRIGHT", 0, 0) gl[4]:SetWidth(G)
+        Gradient(gl[4], "HORIZONTAL", r, g, b, 0.9, 0)
+    end
+    fx:SetAlpha(1)
+    fx:Show()
+    if c.alertPulse ~= false then
+        if not fx.pulse:IsPlaying() then fx.pulse:Play() end
+    else
+        fx.pulse:Stop()
+    end
 end
 
 function LF.ShowAlert(key, data)

@@ -218,11 +218,22 @@ ns.RegisterPage("lootfeed", "Loot Feed", "hidden", function(page)
     }, G("alertBorder"), function(v) C().alertBorder = v UI.SetActive(bColor, v == "COLOR") if ns.LootFeed then ns.LootFeed.Apply() end end,
         "The border around the alert: a colour of your own (blue by default), the item's quality colour (green, blue, purple ...), or none.")
     bColor = Tip(V:Color("Border colour", Opt("alertColor")), "Border colour", "The alert's border while Border is \"Colour\".")
+    local glowSz
+    V:Cycle("Border style", {
+        { value = "LINE", text = "Line" },
+        { value = "GLOW", text = "Glow" },
+        { value = "BOTH", text = "Line and glow" },
+    }, G("alertStyle"), function(v) C().alertStyle = v UI.SetActive(glowSz, v ~= "LINE") if ns.LootFeed then ns.LootFeed.Apply() end end,
+        "Line: a sharp border. Glow: a soft light around the alert, fading outward. Both together. In the border's colour (your own or the item's quality colour).")
     local tg, ts = G("alertBorderSize"), Re("alertBorderSize")
-    Tip(V:Slider("Border thickness", 1, 6, 1, tg, ts), "Border thickness", "Width of the alert's border in pixels.")
+    Tip(V:Slider("Border thickness", 1, 6, 1, tg, ts), "Border thickness", "Width of the alert's line in pixels.")
+    local gg, gs = G("alertGlowSize"), Re("alertGlowSize")
+    glowSz = Tip(V:Slider("Glow size", 4, 24, 1, gg, gs), "Glow size", "How far the glow reaches out from the alert, in pixels.")
+    V:Check("Pulsing border", G("alertPulse"), Re("alertPulse"), "The border (line and glow) pulses while the alert shows.")
     V:Check("Sound", G("alertSound"), S("alertSound"), "A sound with each alert.")
     table.insert(page.widgets, { Refresh = function()
         UI.SetActive(bColor, (C().alertBorder or "COLOR") == "COLOR")
+        UI.SetActive(glowSz, (C().alertStyle or "LINE") ~= "LINE")
         UI.SetActive(ahOn, ns.LootFeed and ns.LootFeed.HasAuctionator() or false)
         UI.SetActive(ahMin, C().alertAH and true or false)
         UI.SetActive(vMin, C().alertVendor and true or false)
@@ -233,7 +244,7 @@ local win
 function ns.ShowLootFeedWindow()
     if not win then
         win = CreateFrame("Frame", "HUF_LootFeedSettings", UIParent)
-        win:SetSize(990, 420)
+        win:SetSize(990, 520)
         win:SetPoint("CENTER", 0, 10)
         win:SetFrameStrata("DIALOG")
         win:SetToplevel(true)
@@ -252,7 +263,7 @@ function ns.ShowLootFeedWindow()
         close:SetPoint("TOPRIGHT", -6, -6)
         local body = CreateFrame("Frame", nil, win)
         body:SetPoint("TOPLEFT", 12, -38)
-        body:SetSize(966, 370)
+        body:SetSize(966, 470)
         body.widgets = {}
         local page = ns.configPages and ns.configPages.lootfeed
         if page then
