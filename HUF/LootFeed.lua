@@ -354,7 +354,7 @@ function LF.PlaceAlert()
     if not alert then return end
     local c = Cfg()
     alert:ClearAllPoints()
-    local where = c.alertWhere or "TOP"
+    local where = c.alertWhere or "RAID"
     if where == "RAID" and RaidWarningFrame then
         alert:SetPoint("TOP", RaidWarningFrame, "BOTTOM", 0, -4)
     elseif where == "CUSTOM" and c.alertPoint then

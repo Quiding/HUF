@@ -200,16 +200,16 @@ ns.RegisterPage("lootfeed", "Loot Feed", "hidden", function(page)
     V:Header("Valuable Loot Alert")
     local function Re(k) return function(v) C()[k] = v if ns.LootFeed then ns.LootFeed.Apply() end end end
     local ahOn = V:Check("Auction value alert", G("alertAH"), Re("alertAH"),
-        "A looted item worth at least this much at the auction house (Auctionator's last scan; the looted count times one) also shows at the top of the screen with a border. Needs Auctionator; not for grey items.")
+        "A looted item worth at least this much at the auction house (Auctionator's last scan; the looted count times one) also shows with the raid warnings, with a border. Needs Auctionator; not for grey items.")
     local ahMin = V:Add(NumBox(page, W, "Auction value (gold)", "alertAHMin", 1, 9999, "The least auction value (gold) for an alert."), UI.ROW + 2)
     V:Check("Vendor value alert", G("alertVendor"), Re("alertVendor"),
-        "A looted item a vendor pays at least this much for (the looted count times one) also shows at the top of the screen with a border.")
+        "A looted item a vendor pays at least this much for (the looted count times one) also shows with the raid warnings, with a border.")
     local vMin = V:Add(NumBox(page, W, "Vendor value (gold)", "alertVendorMin", 1, 9999, "The least vendor value (gold) for an alert."), UI.ROW + 2)
     V:Cycle("Place", {
+        { value = "RAID", text = "With the raid warnings" },
         { value = "TOP", text = "Top of the screen" },
-        { value = "RAID", text = "Under the raid warnings" },
         { value = "CUSTOM", text = "Where I move it (unlock mode)" },
-    }, G("alertWhere"), Re("alertWhere"), "Where the alert shows. \"Where I move it\": move it in unlock mode (/huf unlock).")
+    }, G("alertWhere"), Re("alertWhere"), "Where the alert shows: with the raid warnings (right under their text, and along if another addon moves them), at the top of the screen, or \"Where I move it\": move it in unlock mode (/huf unlock).")
     local bColor
     V:Cycle("Border", {
         { value = "COLOR", text = "Colour (below)" },

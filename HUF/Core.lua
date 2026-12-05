@@ -646,7 +646,7 @@ local function BuildDefaults()
             -- valuable loot alert: a looted item worth at least ...Min gold (count x one) also shows
             -- at the top of the screen with a border (LootFeed.lua)
             alertAH = false, alertAHMin = 10, alertVendor = false, alertVendorMin = 1,
-            alertWhere = "TOP",         -- TOP (top centre) | RAID (under the raid warnings) | CUSTOM (alertPoint, unlock mode)
+            alertWhere = "RAID",        -- RAID (with the raid warnings, just under their text) | TOP (top centre) | CUSTOM (alertPoint, unlock mode)
             alertPoint = { "TOP", "TOP", 0, -120 },
             alertBorder = "COLOR",      -- COLOR (alertColor) | QUALITY (the item's) | OFF
             alertColor = C(0.25, 0.55, 1.00), alertBorderSize = 2, alertSound = true,
