@@ -723,7 +723,7 @@ local function FramePage(f, key)
         or "Or drag the frame: Unlock frames (bottom left, /huf unlock).")
     -- raid target marker (skull, cross ...): one dropdown with "Off" + its size
     local RI = function() return U(key).raidIcon end
-    L:Header("Raid marker")
+    L:Header("Icons")
     L:Cycle("Raid marker (skull ...)", {
         { value = "OFF", text = "Off" },
         { value = "TOP", text = "On the top edge" },
@@ -737,6 +737,8 @@ local function FramePage(f, key)
         if v == "OFF" then r.enabled = false else r.enabled = true r.pos = v end
     end, "The raid target marker someone put on this unit (skull, cross, star ...).")
     L:Slider("Marker size", 8, 40, 1, function() return RI().size end, function(v) RI().size = v end)
+    L:Check("Resurrection icon", function() return U(key).resIcon.enabled end, function(v) U(key).resIcon.enabled = v end,
+        "The game's resurrection icon in the middle of the frame while someone is casting a resurrection on this (dead) unit.")
 
     local R = UI.Column(f, COL2_X, 0, COL_W)
     if ns.UNIT_BY_KEY[key].group then

@@ -203,6 +203,10 @@ local function MainTab(f, page, H)
     Gate(classes, function() return P().castBar.enabled end)
     local tg, ts = function() return P().threatBorder end, function(v) P().threatBorder = v end
     R:Check("Show red border on threat", tg, ts, "A red edge round a member while an NPC attacks them.")
+    local rg, rs = function() return P().resIcon and P().resIcon.enabled end, function(v) P().resIcon = P().resIcon or { size = 20 } P().resIcon.enabled = v end
+    R:Check("Resurrection icon", rg, rs, "The game's resurrection icon in the middle of a member's frame while someone is casting a resurrection on them.")
+    local mg, ms = function() return P().raidIcon and P().raidIcon.enabled end, function(v) P().raidIcon = P().raidIcon or { pos = "TOP", size = 16 } P().raidIcon.enabled = v end
+    R:Check("Raid marker (skull ...)", mg, ms, "The raid target marker someone put on a member, on the top edge of the frame.")
 
     table.insert(page.widgets, { Refresh = function()
         for _, g in ipairs(gated) do UI.SetActive(g[1], DB().enabled and g[2]() and true or false) end

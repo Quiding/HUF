@@ -256,6 +256,27 @@ function Frame.UpdateRaidIcon(f)
     end
 end
 
+-- someone is casting a resurrection on this (dead) unit: the game's rez icon
+-- in the middle of the frame. The answer may be secret: then it only sets the alpha.
+function Frame.UpdateRes(f)
+    local r = f.s and f.s.resIcon
+    local t = f.resIcon
+    if not t then return end
+    if not (r and r.enabled) or not f.hunit or f.fake then t:Hide() return end
+    t:ClearAllPoints()
+    t:SetSize(r.size or 20, r.size or 20)
+    t:SetPoint("CENTER", f, "CENTER", 0, 0)
+    local ok, v = pcall(UnitHasIncomingResurrection, f.hunit)
+    if not ok then t:Hide() return end
+    if IsSecret(v) then
+        t:Show()
+        if t.SetAlphaFromBoolean then t:SetAlphaFromBoolean(v, 1, 0) else t:Hide() end
+    else
+        t:SetAlpha(1)
+        t:SetShown(v == true)
+    end
+end
+
 function Frame.Build(f, key, secure)
     f.key = key
     f.s = ns.UnitSettings(key)
@@ -270,6 +291,9 @@ function Frame.Build(f, key, secure)
     f.raidLayer:SetFrameLevel(f:GetFrameLevel() + 9)
     f.raidIcon = f.raidLayer:CreateTexture(nil, "OVERLAY")
     f.raidIcon:Hide()
+    f.resIcon = f.raidLayer:CreateTexture(nil, "OVERLAY", nil, 1)
+    f.resIcon:SetTexture("Interface\\RaidFrame\\Raid-Icon-Rez")
+    f.resIcon:Hide()
     if key == "pet" then
         f.happyIcon = f.textLayer:CreateTexture(nil, "OVERLAY")
         f.happyIcon:Hide()
@@ -1182,6 +1206,7 @@ function Frame.Update(f)
     Frame.UpdatePortrait(f)
     Frame.UpdateHappiness(f)
     Frame.UpdateRaidIcon(f)
+    Frame.UpdateRes(f)
     if not f.fake and f.cast then
         if CastAllowed(f) then ns.Cast.Start(f.cast, f.hunit)
         elseif f.s.castBar and f.s.castBar.enabled then ns.Cast.Stop(f.cast, true) end
@@ -1263,6 +1288,10 @@ ns.UpdateUnit = UpdateUnit
 local function RefreshUnitAuras(unit)
     ns.ForEachFrame(function(f) if f.hunit == unit then Frame.RefreshAuras(f) end end)
 end
+
+ns.On("INCOMING_RESURRECT_CHANGED", function(unit)
+    ns.ForEachFrame(function(f) if not unit or f.hunit == unit then Frame.UpdateRes(f) end end)
+end)
 
 ns.On("RAID_TARGET_UPDATE", function()
     ns.ForEachFrame(function(f) if f:IsVisible() then Frame.UpdateRaidIcon(f) end end)

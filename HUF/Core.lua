@@ -376,6 +376,8 @@ local function UnitDefaults(point)
         healPred = { enabled = true, color = C(0.25, 0.95, 0.45), alpha = 0.45, overheal = 10 },
         -- raid target marker (skull ...): pos TOP (on the top edge) | CENTER | LEFT | RIGHT | TOPLEFT | TOPRIGHT
         raidIcon = { enabled = true, pos = "TOP", size = 16, x = 0, y = 0 },
+        -- someone casts a resurrection on the unit: the rez icon in the middle
+        resIcon = { enabled = true, size = 20 },
         -- cast bar on the line between health and power bar, spell icon at the
         -- left inner edge (may be taller than the bar)
         castBar = { enabled = false, height = 5, x = 0, y = 0, texture = "Fade", color = C(1.00, 0.70, 0.20),
