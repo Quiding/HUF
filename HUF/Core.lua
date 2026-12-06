@@ -625,6 +625,8 @@ local function BuildDefaults()
             enabled = true,
             minQuality = 0, vendorPrice = true, auctionPrice = true,
             tooltips = false,           -- item / currency rows: tooltip on hover, click pins it (rows catch the mouse)
+            history = false,            -- the mouse wheel over the feed scrolls back through the last 100 gains
+            splitPrices = false,        -- item rows: vendor price on line 1, Auctionator's on line 2 (both known)
             width = 275, height = 30, maxRows = 6, duration = 5, spacing = 2, grow = "UP",
             point = { "BOTTOMRIGHT", "BOTTOMRIGHT", -320, 260 },
             font = "GLOBAL", fontSize = 12, outline = "GLOBAL",

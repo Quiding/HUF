@@ -265,8 +265,23 @@ local function Draw(row)
     local d = row.data
     row.icon:SetTexture(d.icon or UNKNOWN_ICON)
     if d.two then
-        -- line 1: recipient | price of one; line 2: name x looted | Total (in your bags): price of all
         local n = d.count or 1
+        -- option splitPrices, both prices known: line 1 recipient | vendor price of what
+        -- was looted; line 2 name x looted | Auctionator's price of it
+        if Cfg().splitPrices and d.vendor and d.ah then
+            local v, a = d.vendor(), d.ah()
+            if v and a then
+                row.text:SetText(d.who or "")
+                row.value:SetText(Money(v * n))
+                -- how many you now have, when more than was looted (your own loot)
+                local have = d.total and d.total(n) or n
+                local totalText = (have > n) and (" |cffaaaaaa(Total %d)|r"):format(have) or ""
+                row.text2:SetText(d.text .. " |cffffffffx" .. n .. "|r" .. totalText)
+                row.value2:SetText("|cff9d9d9dAH|r " .. Money(a * n))
+                return
+            end
+        end
+        -- line 1: recipient | price of one; line 2: name x looted | Total (in your bags): price of all
         local each = d.price and d.price()
         local total = d.total and d.total(n) or n
         row.text:SetText(d.who or "")
@@ -282,8 +297,15 @@ local function Draw(row)
     row.value:SetText(d.value and d.value(d.count or 1) or "")
 end
 
+local browsing, browse, lastOver = false, 0, 0
+local EndBrowse      -- below (history)
 local function OnUpdate()
     local now, removed = GetTime(), false
+    -- history: back to the live feed 2 s after the mouse left the feed
+    if browsing then
+        if anchor:IsMouseOver() then lastOver = now
+        elseif now - lastOver > 2 then EndBrowse() return end
+    end
     for i = #active, 1, -1 do
         local row = active[i]
         -- hovered, or an example row while frames are unlocked: it stays
@@ -304,12 +326,27 @@ local function OnUpdate()
 end
 
 -- a gain: key groups repeats, data = { icon, text, r, g, b, count, value(count) }
+-- History (option history): the last HISTORY gains, newest last. An entry is the row's own
+-- data table, so a merge (more of the same) shows in the history too.
+local HISTORY = 100
+local history = {}
+local function Remember(key, data)
+    if key:find("^sample:") then return end
+    for i = #history, 1, -1 do
+        if history[i].data == data then table.remove(history, i) break end
+    end
+    history[#history + 1] = { key = key, data = data }
+    if #history > HISTORY then table.remove(history, 1) end
+end
+
 local function Push(key, data)
     local c = Cfg()
     if not (c.enabled and anchor) then return end
+    if browsing then EndBrowse() end      -- new loot: the live feed again
     local now = GetTime()
     for i, row in ipairs(active) do
         if row.key == key then
+            Remember(key, row.data)
             row.data.count = (row.data.count or 1) + (data.count or 1)
             table.remove(active, i)
             table.insert(active, 1, row)
@@ -321,6 +358,7 @@ local function Push(key, data)
         end
     end
     while #active >= math.max(1, c.maxRows) do Release(#active) end
+    Remember(key, data)
     local row = NewRow()
     row.key, row.data = key, data
     row:EnableMouse(data.link and Cfg().tooltips and true or false)
@@ -334,6 +372,66 @@ local function Push(key, data)
     table.insert(active, 1, row)
     Layout()
     anchor:SetScript("OnUpdate", OnUpdate)
+end
+
+-- the history view: maxRows gains, `browse` back from the newest, kept (no fading)
+local hint
+local function ShowHistory()
+    local c = Cfg()
+    for i = #active, 1, -1 do Release(i) end
+    local n = math.max(1, c.maxRows)
+    local newest = #history - browse
+    for k = 0, n - 1 do
+        local h = history[newest - k]
+        if not h then break end
+        local row = NewRow()
+        row.key, row.data = h.key, h.data
+        row:EnableMouse(h.data.link and c.tooltips and true or false)
+        row.r, row.g, row.b = h.data.r, h.data.g, h.data.b
+        row.two = h.data.two
+        StyleRow(row)
+        Draw(row)
+        row.born, row.expire = 0, math.huge
+        row:SetAlpha(1)
+        row:Show()
+        active[#active + 1] = row
+    end
+    Layout()
+    if not hint then
+        hint = anchor:CreateFontString(nil, "OVERLAY")
+        hint:SetTextColor(0.65, 0.65, 0.65)
+    end
+    ns.ApplyFont(hint, c.font, 10, c.outline)
+    hint:ClearAllPoints()
+    if c.grow == "DOWN" then hint:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+    else hint:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, 2) end
+    local first = math.max(1, newest - n + 1)
+    hint:SetText(("History %d-%d of %d%s"):format(#history - newest + 1, #history - first + 1, #history,
+        browse > 0 and "  |cff808080scroll down for the newest|r" or ""))
+    hint:Show()
+    anchor:SetScript("OnUpdate", OnUpdate)
+end
+EndBrowse = function()
+    browsing, browse = false, 0
+    for i = #active, 1, -1 do Release(i) end
+    if hint then hint:Hide() end
+end
+-- the wheel either way over the idle feed: the latest gains; then up = older, down = newer
+-- (down at the newest: the live feed again)
+local function OnWheel(_, delta)
+    local n = math.max(1, Cfg().maxRows)
+    if not browsing then
+        if #history == 0 then return end
+        browsing, browse = true, 0
+        lastOver = GetTime()
+        ShowHistory()
+    elseif delta > 0 then
+        browse = math.min(browse + 1, math.max(0, #history - n))
+        lastOver = GetTime()
+        ShowHistory()
+    else
+        if browse > 0 then browse = browse - 1 lastOver = GetTime() ShowHistory() else EndBrowse() end
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -362,6 +460,13 @@ local function ShowItem(link, count, retried, who, class)
         -- the price of one: Auctionator's (option on, a price known; never for grey
         -- items), else the vendor's (option on)
         price = function() return LF.Price(link, quality, sellPrice) end,
+        -- each on its own (option splitPrices): the vendor's, Auctionator's (never grey)
+        vendor = function()
+            if Cfg().vendorPrice and (sellPrice or 0) > 0 then return sellPrice end
+        end,
+        ah = function()
+            if Cfg().auctionPrice and (quality or 0) > 0 and link then return AuctionPrice(link) end
+        end,
         -- the total: how many you now have (bags), at least what was looted; someone
         -- else's loot: what they looted
         total = function(n)
@@ -746,6 +851,10 @@ function LF.Apply()
         end
         LF.Place()
         anchor:Show()
+        -- history: the mouse wheel over the feed (then not the camera's while the mouse is there)
+        anchor:EnableMouseWheel(c.history and true or false)
+        anchor:SetScript("OnMouseWheel", c.history and OnWheel or nil)
+        if not c.history and browsing then EndBrowse() end
         local src = c.sources or {}
         events:RegisterEvent("BAG_UPDATE_DELAYED")
         for ev, h in pairs(CHAT) do

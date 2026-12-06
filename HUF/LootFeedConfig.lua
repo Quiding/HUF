@@ -191,6 +191,12 @@ ns.RegisterPage("lootfeed", "Loot Feed", "hidden", function(page)
     Tip(R:Slider("Space between rows", 0, 10, 1, Opt("spacing")), "Space between rows", "Gap between two rows in pixels.")
     local ga, sa = Opt("bgAlpha")
     Tip(R:Slider("Background opacity", 0, 1, 0.05, ga, sa, "%.2f"), "Background opacity", "How dark the row background is (0 = none).")
+    R:Check("Vendor and auction price apart", G("splitPrices"), S("splitPrices"),
+        "Items with a vendor and an Auctionator price: the vendor price on the first line, the Auctionator price (AH) on the second, both for what was looted; how many you now have after the name. Off: the price of one on the first line and the total of what you have below.")
+    R:Check("History (mouse wheel)", G("history"), function(v)
+        C().history = v
+        if ns.LootFeed then ns.LootFeed.Apply() end
+    end, "Scroll the mouse wheel over the feed (either way) to see your latest gains again, up for older ones (the last 100); scroll down past the newest, or move the mouse away, for the live feed. While the mouse is over the feed the wheel scrolls it instead of zooming the camera.")
     R:Space(4)
     Tip(R:Button("Show Examples", function() if ns.LootFeed then ns.LootFeed.ShowExamples() end end), "Show Examples",
         "A few made-up rows to look at the style.")
