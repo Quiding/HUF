@@ -213,6 +213,49 @@ local function BuildBar(f, which)
     return bar
 end
 
+-- raid target marker (skull, cross ...): the icon file of that number. In
+-- instance combat the number may be secret: it is only joined to the path and
+-- passed to the setter, never compared. Returns true when shown.
+local RAID_ICON = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_"
+function ns.SetRaidIcon(tex, unit, fakeIndex)
+    local idx = fakeIndex
+    if idx == nil and unit then
+        local ok, v = pcall(GetRaidTargetIndex, unit)
+        if ok then idx = v end
+    end
+    if type(idx) == "nil" then tex:Hide() return false end
+    local ok = pcall(function() tex:SetTexture(RAID_ICON .. idx) end)
+    tex:SetShown(ok)
+    return ok
+end
+
+-- where the marker sits on a frame: on the top edge (TOP), in the middle,
+-- outside left / right, or on a top corner
+function ns.PlaceRaidIcon(tex, anchor, pos, size, x, y)
+    tex:ClearAllPoints()
+    tex:SetSize(size, size)
+    x, y = x or 0, y or 0
+    if pos == "CENTER" then tex:SetPoint("CENTER", anchor, "CENTER", x, y)
+    elseif pos == "LEFT" then tex:SetPoint("RIGHT", anchor, "LEFT", x - 2, y)
+    elseif pos == "RIGHT" then tex:SetPoint("LEFT", anchor, "RIGHT", x + 2, y)
+    elseif pos == "TOPLEFT" then tex:SetPoint("CENTER", anchor, "TOPLEFT", x, y)
+    elseif pos == "TOPRIGHT" then tex:SetPoint("CENTER", anchor, "TOPRIGHT", x, y)
+    elseif pos == "ABOVE" then tex:SetPoint("BOTTOM", anchor, "TOP", x, y + 2)
+    else tex:SetPoint("CENTER", anchor, "TOP", x, y) end
+end
+
+function Frame.UpdateRaidIcon(f)
+    local r = f.s and f.s.raidIcon
+    if not f.raidIcon then return end
+    if not (r and r.enabled) then f.raidIcon:Hide() return end
+    ns.PlaceRaidIcon(f.raidIcon, f, r.pos, r.size or 16, r.x, r.y)
+    if f.fake then
+        ns.SetRaidIcon(f.raidIcon, nil, f.key == "target" and 8 or nil)    -- skull on the target preview
+    else
+        ns.SetRaidIcon(f.raidIcon, f.hunit)
+    end
+end
+
 function Frame.Build(f, key, secure)
     f.key = key
     f.s = ns.UnitSettings(key)
@@ -222,6 +265,11 @@ function Frame.Build(f, key, secure)
 
     f.textLayer = CreateFrame("Frame", nil, f)    -- every text, above both bars
     f.textLayer:SetAllPoints()
+    f.raidLayer = CreateFrame("Frame", nil, f)    -- the raid marker, above texts and cast bar
+    f.raidLayer:SetAllPoints()
+    f.raidLayer:SetFrameLevel(f:GetFrameLevel() + 9)
+    f.raidIcon = f.raidLayer:CreateTexture(nil, "OVERLAY")
+    f.raidIcon:Hide()
     if key == "pet" then
         f.happyIcon = f.textLayer:CreateTexture(nil, "OVERLAY")
         f.happyIcon:Hide()
@@ -1133,6 +1181,7 @@ function Frame.Update(f)
     Frame.UpdateTexts(f)
     Frame.UpdatePortrait(f)
     Frame.UpdateHappiness(f)
+    Frame.UpdateRaidIcon(f)
     if not f.fake and f.cast then
         if CastAllowed(f) then ns.Cast.Start(f.cast, f.hunit)
         elseif f.s.castBar and f.s.castBar.enabled then ns.Cast.Stop(f.cast, true) end
@@ -1214,6 +1263,10 @@ ns.UpdateUnit = UpdateUnit
 local function RefreshUnitAuras(unit)
     ns.ForEachFrame(function(f) if f.hunit == unit then Frame.RefreshAuras(f) end end)
 end
+
+ns.On("RAID_TARGET_UPDATE", function()
+    ns.ForEachFrame(function(f) if f:IsVisible() then Frame.UpdateRaidIcon(f) end end)
+end)
 
 ns.On("PLAYER_TARGET_CHANGED", function()
     UpdateUnit("target")

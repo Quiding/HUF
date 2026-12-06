@@ -721,6 +721,22 @@ local function FramePage(f, key)
     L:Note(ns.UNIT_BY_KEY[key].group
         and "Or drag the group: Unlock frames (/huf unlock). The position is the first member's top left corner. Shown in a group, hidden alone and in a raid (raid frames come later); changes wait until combat ends."
         or "Or drag the frame: Unlock frames (bottom left, /huf unlock).")
+    -- raid target marker (skull, cross ...): one dropdown with "Off" + its size
+    local RI = function() return U(key).raidIcon end
+    L:Header("Raid marker")
+    L:Cycle("Raid marker (skull ...)", {
+        { value = "OFF", text = "Off" },
+        { value = "TOP", text = "On the top edge" },
+        { value = "CENTER", text = "In the middle" },
+        { value = "TOPLEFT", text = "Top left corner" },
+        { value = "TOPRIGHT", text = "Top right corner" },
+        { value = "LEFT", text = "Left of the frame" },
+        { value = "RIGHT", text = "Right of the frame" },
+    }, function() local r = RI() return r.enabled and (r.pos or "TOP") or "OFF" end, function(v)
+        local r = RI()
+        if v == "OFF" then r.enabled = false else r.enabled = true r.pos = v end
+    end, "The raid target marker someone put on this unit (skull, cross, star ...).")
+    L:Slider("Marker size", 8, 40, 1, function() return RI().size end, function(v) RI().size = v end)
 
     local R = UI.Column(f, COL2_X, 0, COL_W)
     if ns.UNIT_BY_KEY[key].group then

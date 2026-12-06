@@ -84,6 +84,8 @@ local function Build()
     p.hp = NewFont(p.text, 7)
     p.quest = NewFont(p.text, 9)
     p.quest:SetJustifyH("RIGHT")
+    p.raid = p.text:CreateTexture(nil, "OVERLAY", nil, 3)
+    p.raid:Hide()
     p.elite = CreateFrame("Frame", nil, p.text)
     p.elite.fill = p.elite:CreateTexture(nil, "OVERLAY", nil, 1)
     p.elite.fill:SetAllPoints()
@@ -563,6 +565,23 @@ local STAR = {
     rareelite = { fill = { 0.80, 0.82, 0.88 }, ring = { 1.00, 0.78, 0.15 } },
     worldboss = { fill = { 0.90, 0.15, 0.15 }, ring = { 1.00, 0.78, 0.15 } },
 }
+local function UpdateRaid(p)
+    local s = S()
+    if not s.raidIcon then p.raid:Hide() return end
+    local pos = s.raidIconPos or "ABOVE"
+    local size = s.raidIconSize or 20
+    if pos == "LEFT" then
+        -- left of the bar, past the quest progress (left of the name without a bar)
+        local q = p.quest:IsShown() and (p.quest:GetText() or "") ~= "" and p.quest
+        ns.PlaceRaidIcon(p.raid, q or (p.health:IsShown() and p or p.name), "LEFT", size, -2, 0)
+    elseif pos == "RIGHT" then
+        ns.PlaceRaidIcon(p.raid, p.elite:IsShown() and p.elite or (p.health:IsShown() and p or p.name), "RIGHT", size, 0, 0)
+    else
+        ns.PlaceRaidIcon(p.raid, p.name, "ABOVE", size, 0, 0)
+    end
+    ns.SetRaidIcon(p.raid, p.unit)
+end
+
 local function UpdateElite(p)
     local e = p.elite
     local ok, cl = pcall(UnitClassification, p.unit)
@@ -808,8 +827,12 @@ local function UpdateAll(p)
     UpdateCast(p)
     UpdateQuest(p)
     UpdateThreat(p)
+    UpdateRaid(p)
 end
 NP.UpdateAll = UpdateAll
+ns.On("RAID_TARGET_UPDATE", function()
+    for _, p in pairs(NP.plates or {}) do if p.unit then UpdateRaid(p) end end
+end)
 
 ---------------------------------------------------------------------------
 -- Events

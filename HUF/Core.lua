@@ -374,6 +374,8 @@ local function UnitDefaults(point)
         -- incoming heals on the health bar: semi-transparent green after the
         -- filled part, may run past the bar's end by up to `overheal` %
         healPred = { enabled = true, color = C(0.25, 0.95, 0.45), alpha = 0.45, overheal = 10 },
+        -- raid target marker (skull ...): pos TOP (on the top edge) | CENTER | LEFT | RIGHT | TOPLEFT | TOPRIGHT
+        raidIcon = { enabled = true, pos = "TOP", size = 16, x = 0, y = 0 },
         -- cast bar on the line between health and power bar, spell icon at the
         -- left inner edge (may be taller than the bar)
         castBar = { enabled = false, height = 5, x = 0, y = 0, texture = "Fade", color = C(1.00, 0.70, 0.20),
@@ -847,6 +849,9 @@ local function BuildDefaults()
             showHealth = false,         -- health % at the right end of the bar
             healthTag = "[hp%]",        -- [hp%] | [hp%:nosign] | [hp]
             healthSize = 0,             -- 0: the name's size - 2
+            raidIcon = true,            -- raid target marker (skull ...)
+            raidIconPos = "ABOVE",      -- ABOVE (the name) | LEFT | RIGHT (of the bar)
+            raidIconSize = 20,
             showElite = true,           -- star right of the bar: elite gold, rare silver, rare elite silver + gold ring, boss red
             eliteSize = 10,
             showQuest = true,           -- quest progress ("2/10") left of the bar

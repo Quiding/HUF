@@ -150,6 +150,17 @@ local function NamePage(f)
     local ge, se = Opt("showElite")
     R:Check("Elite / rare star right of the bar", ge, se, "Gold star: elite. Silver: rare. Silver with a gold ring: rare elite. Red with a gold ring: boss.")
     R:Slider("Star size", 6, 24, 1, Opt("eliteSize"))
+    R:Cycle("Raid marker (skull ...)", {
+        { value = "OFF", text = "Off" },
+        { value = "ABOVE", text = "Above the name" },
+        { value = "LEFT", text = "Left of the bar" },
+        { value = "RIGHT", text = "Right of the bar" },
+    }, function() local s = ns.db.nameplates return s.raidIcon and (s.raidIconPos or "ABOVE") or "OFF" end, function(v)
+        local s = ns.db.nameplates
+        if v == "OFF" then s.raidIcon = false else s.raidIcon = true s.raidIconPos = v end
+        if ns.Nameplates and ns.Nameplates.ApplyAll then ns.Nameplates.ApplyAll() end
+    end, "The raid target marker someone put on this unit (skull, cross, star ...).")
+    R:Slider("Marker size", 8, 40, 1, Opt("raidIconSize"))
     local gq, sq = Opt("showQuest")
     R:Check("Quest progress left of the bar", gq, sq, "For mobs you need for a quest (kills or quest item drops): your progress, e.g. 2/10, like Blizzard's plates show it.")
     R:Color("Quest progress colour", Opt("questColor"))
