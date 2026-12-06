@@ -161,6 +161,8 @@ local function NamePage(f)
         if ns.Nameplates and ns.Nameplates.ApplyAll then ns.Nameplates.ApplyAll() end
     end, "The raid target marker someone put on this unit (skull, cross, star ...).")
     R:Slider("Marker size", 8, 40, 1, Opt("raidIconSize"))
+    R:Slider("Marker left / right", -60, 60, 1, function() return N().raidIconX or 0 end, function(v) N().raidIconX = v end)
+    R:Slider("Marker down / up", -60, 60, 1, function() return N().raidIconY or 0 end, function(v) N().raidIconY = v end)
     local gq, sq = Opt("showQuest")
     R:Check("Quest progress left of the bar", gq, sq, "For mobs you need for a quest (kills or quest item drops): your progress, e.g. 2/10, like Blizzard's plates show it.")
     R:Color("Quest progress colour", Opt("questColor"))

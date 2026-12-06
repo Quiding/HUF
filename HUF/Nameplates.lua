@@ -570,14 +570,19 @@ local function UpdateRaid(p)
     if not s.raidIcon then p.raid:Hide() return end
     local pos = s.raidIconPos or "ABOVE"
     local size = s.raidIconSize or 20
+    local dx, dy = s.raidIconX or 0, s.raidIconY or 0     -- moved by hand (sliders)
     if pos == "LEFT" then
         -- left of the bar, past the quest progress (left of the name without a bar)
         local q = p.quest:IsShown() and (p.quest:GetText() or "") ~= "" and p.quest
-        ns.PlaceRaidIcon(p.raid, q or (p.health:IsShown() and p or p.name), "LEFT", size, -2, 0)
+        ns.PlaceRaidIcon(p.raid, q or (p.health:IsShown() and p or p.name), "LEFT", size, -2 + dx, dy)
     elseif pos == "RIGHT" then
-        ns.PlaceRaidIcon(p.raid, p.elite:IsShown() and p.elite or (p.health:IsShown() and p or p.name), "RIGHT", size, 0, 0)
+        ns.PlaceRaidIcon(p.raid, p.elite:IsShown() and p.elite or (p.health:IsShown() and p or p.name), "RIGHT", size, dx, dy)
     else
-        ns.PlaceRaidIcon(p.raid, p.name, "ABOVE", size, 0, 0)
+        -- above the plate, in its middle: the name inside the bar (left / centre) -> on
+        -- the plate itself; the name above the bar or no bar -> above the name, which
+        -- is centred on the plate then
+        local inside = p.health:IsShown() and (s.namePosition == "LEFT" or s.namePosition == "CENTER")
+        ns.PlaceRaidIcon(p.raid, inside and p or p.name, "ABOVE", size, dx, dy)
     end
     ns.SetRaidIcon(p.raid, p.unit)
 end

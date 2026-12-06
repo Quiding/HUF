@@ -736,9 +736,20 @@ local function FramePage(f, key)
         local r = RI()
         if v == "OFF" then r.enabled = false else r.enabled = true r.pos = v end
     end, "The raid target marker someone put on this unit (skull, cross, star ...).")
-    L:Slider("Marker size", 8, 40, 1, function() return RI().size end, function(v) RI().size = v end)
-    L:Check("Resurrection icon", function() return U(key).resIcon.enabled end, function(v) U(key).resIcon.enabled = v end,
+    -- two to a row (the column is full): size + the resurrection icon, then the offsets
+    local half = math.floor((L.width - 16) / 2)
+    local msize = UI.Slider(f, half, "Marker size", 8, 40, 1, function() return RI().size end, function(v) RI().size = v end)
+    L:Add(msize, 36)
+    local res = UI.Check(f, half, "Resurrection icon", function() return U(key).resIcon.enabled end,
+        function(v) U(key).resIcon.enabled = v end,
         "The game's resurrection icon in the middle of the frame while someone is casting a resurrection on this (dead) unit.")
+    res:ClearAllPoints()
+    res:SetPoint("TOPLEFT", msize, "TOPRIGHT", 16, -10)
+    local mx = UI.Slider(f, half, "Marker left / right", -60, 60, 1, function() return RI().x or 0 end, function(v) RI().x = v end)
+    L:Add(mx, 36)
+    local my = UI.Slider(f, half, "Marker down / up", -60, 60, 1, function() return RI().y or 0 end, function(v) RI().y = v end)
+    my:ClearAllPoints()
+    my:SetPoint("TOPLEFT", mx, "TOPRIGHT", 16, 0)
 
     local R = UI.Column(f, COL2_X, 0, COL_W)
     if ns.UNIT_BY_KEY[key].group then

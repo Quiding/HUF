@@ -239,6 +239,7 @@ local function Shown(info, list)
     return #list
 end
 
+local Visible    -- below (the unlock-mode preview above it calls it)
 local function Layout(info)
     local s, f = S(info.key), frames[info.key]
     if not (s and f and taken[info.key]) then return end
@@ -429,7 +430,7 @@ local function Allowed(info)
 end
 AB.Allowed = function(key) local info = BY_KEY[key] return info and Allowed(info) end
 
-local function Visible(info)
+function Visible(info)      -- the local declared above Layout
     local f = frames[info.key]
     if not f then return end
     if previewing and (info.stance or info.pet) then f:Show() return end

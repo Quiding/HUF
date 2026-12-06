@@ -217,16 +217,51 @@ end
 -- instance combat the number may be secret: it is only joined to the path and
 -- passed to the setter, never compared. Returns true when shown.
 local RAID_ICON = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_"
+local RAID_SHEET = "Interface\\TargetingFrame\\UI-RaidTargetingIcons"   -- 4 x 4, the 8 markers in rows 1-2
+-- a readable number: cut from the game's marker sheet; a secret one (this client
+-- can keep it secret): the game's own helper, the sheet's cell, the single file -
+-- the first the texture takes. What happened is logged once per change.
+local function DrawSecret(tex, idx)
+    -- the game's helper only picks the sheet's part (its own icons have the sheet
+    -- loaded already): the sheet first
+    tex:SetTexture(RAID_SHEET)
+    if SetRaidTargetIconTexture and pcall(SetRaidTargetIconTexture, tex, idx) then return "game helper" end
+    if tex.SetSpriteSheetCell then
+        tex:SetTexture(RAID_SHEET)
+        if pcall(tex.SetSpriteSheetCell, tex, idx, 4, 4) then return "sheet cell" end
+    end
+    tex:SetTexCoord(0, 1, 0, 1)
+    if pcall(function() tex:SetTexture(RAID_ICON .. idx) end) then return "file" end
+    return nil
+end
 function ns.SetRaidIcon(tex, unit, fakeIndex)
     local idx = fakeIndex
+    local okCall = true
     if idx == nil and unit then
         local ok, v = pcall(GetRaidTargetIndex, unit)
+        okCall = ok
         if ok then idx = v end
     end
-    if type(idx) == "nil" then tex:Hide() return false end
-    local ok = pcall(function() tex:SetTexture(RAID_ICON .. idx) end)
-    tex:SetShown(ok)
-    return ok
+    local secret = idx ~= nil and ns.IsSecret(idx)
+    local how
+    if idx == nil then
+        how = nil
+    elseif not secret and type(idx) == "number" and idx >= 1 and idx <= 8 then
+        local i = idx - 1
+        local l, t = (i % 4) * 0.25, math.floor(i / 4) * 0.25
+        tex:SetTexture(RAID_SHEET)
+        tex:SetTexCoord(l, l + 0.25, t, t + 0.25)
+        how = "sheet"
+    elseif secret then
+        how = DrawSecret(tex, idx)
+    end
+    tex:SetShown(how ~= nil)
+    if unit and ns.LogChanged then
+        ns.LogChanged("raidicon:" .. tostring(unit), "frames", "raid marker %s: call %s, index %s -> %s",
+            tostring(unit), okCall and "ok" or "failed",
+            idx == nil and "none" or (secret and "secret" or tostring(idx)), how or "hidden")
+    end
+    return how ~= nil
 end
 
 -- where the marker sits on a frame: on the top edge (TOP), in the middle,

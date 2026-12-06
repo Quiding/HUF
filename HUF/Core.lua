@@ -411,6 +411,7 @@ local function BuildDefaults()
     u.target.texts.health = Texts({ BOTTOMRIGHT = { "[hp] ([hp%])", 24 } })
     u.target.texts.power = Texts({ BOTTOMLEFT = { "[levelclass:color] | [name]", 12 } })
     -- combo points (rogue, cat druid): a row of points above the frame
+    u.target.raidIcon = { enabled = true, pos = "LEFT", size = 30, x = 0, y = 0 }   -- big, left of the frame
     u.target.combo = { enabled = true, pos = "ABOVE", x = 0, y = 2, width = 0, height = 5, gap = 2,
                        color = C(1.00, 0.82, 0.10), bgAlpha = 0.6, hideEmpty = true }
 
@@ -852,8 +853,8 @@ local function BuildDefaults()
             healthTag = "[hp%]",        -- [hp%] | [hp%:nosign] | [hp]
             healthSize = 0,             -- 0: the name's size - 2
             raidIcon = true,            -- raid target marker (skull ...)
-            raidIconPos = "ABOVE",      -- ABOVE (the name) | LEFT | RIGHT (of the bar)
-            raidIconSize = 20,
+            raidIconPos = "LEFT",       -- ABOVE (the name) | LEFT | RIGHT (of the bar)
+            raidIconSize = 26,
             showElite = true,           -- star right of the bar: elite gold, rare silver, rare elite silver + gold ring, boss red
             eliteSize = 10,
             showQuest = true,           -- quest progress ("2/10") left of the bar
@@ -1482,6 +1483,24 @@ ns.On("ADDON_LOADED", function(name)
             end
         end
         HUFDB.dataVersion = 28
+    end
+    -- once (a marker of its own): the raid marker's new defaults (target: left of the
+    -- frame, 30; nameplates: left of the bar, 26) for profiles still on the old ones
+    -- (target: top edge, 16; nameplates: above the name, 20); changed ones stay
+    if not HUFDB.raidMarkerDefaults then
+        for _, p in pairs(HUFDB.profiles or {}) do
+            local t = type(p) == "table" and type(p.units) == "table" and p.units.target
+            local r = type(t) == "table" and t.raidIcon
+            if type(r) == "table" and r.pos == "TOP" and r.size == 16 and (r.x or 0) == 0 and (r.y or 0) == 0 then
+                r.pos, r.size = "LEFT", 30
+            end
+            local n = type(p) == "table" and p.nameplates
+            if type(n) == "table" and (n.raidIconPos == nil or n.raidIconPos == "ABOVE")
+               and (n.raidIconSize == nil or n.raidIconSize == 20) and not n.raidIconX and not n.raidIconY then
+                n.raidIconPos, n.raidIconSize = "LEFT", 26
+            end
+        end
+        HUFDB.raidMarkerDefaults = true
     end
     HUFDB.profiles = HUFDB.profiles or {}
     HUFDB.chars = HUFDB.chars or {}
