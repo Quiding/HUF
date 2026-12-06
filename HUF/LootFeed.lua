@@ -660,13 +660,7 @@ local function ShowItem(link, count, retried, who, class)
     local hex = ("|cff%02x%02x%02x"):format(r * 255, g * 255, b * 255)
     local text = hex .. name .. "|r"
     local key = "item:" .. name .. (who and ("@" .. who) or "")
-    -- worth an alert: the same row there too, with the price that triggered it
-    local each = LF.AlertPrice(link, quality, sellPrice, count)
-    if each then
-        LF.ShowAlert(key, { icon = icon, text = text, r = r, g = g, b = b, count = count, link = link, two = true,
-            who = LF.Recipient(who, class), price = function() return each end, total = function(n) return n end })
-    end
-    Push(key, {
+    local data = {
         icon = icon, text = text, r = r, g = g, b = b, count = count, link = link, two = true,
         who = LF.Recipient(who, class),
         -- the price of one: Auctionator's (option on, a price known; never for grey
@@ -686,7 +680,15 @@ local function ShowItem(link, count, retried, who, class)
             local have = C_Item and C_Item.GetItemCount and select(2, pcall(C_Item.GetItemCount, link)) or nil
             return math.max(n, tonumber(have) or 0)
         end,
-    })
+    }
+    -- worth an alert: the same row there too, with the feed's value lines (a copy: each
+    -- counts on its own)
+    if LF.AlertPrice(link, quality, sellPrice, count) then
+        local copy = {}
+        for k, v in pairs(data) do copy[k] = v end
+        LF.ShowAlert(key, copy)
+    end
+    Push(key, data)
 end
 
 -- the recipient as shown: privacy name (yours too), class colour (option classColors)
@@ -1112,7 +1114,11 @@ function LF.ShowExamples()
         C_Timer.After(0.5, function()
             LF.ShowAlert("sample:alert", { icon = "Interface\\Icons\\INV_Jewelry_Necklace_07",
                 text = ("|cff%02x%02x%02xSample Pendant|r"):format(r * 255, g * 255, b * 255), r = r, g = g, b = b, count = 1,
-                two = true, who = LF.Recipient(), price = function() return 1234500 end, total = function(n) return n end })
+                two = true, who = LF.Recipient(),
+                price = function() return (c.auctionPrice and 1234500) or (c.vendorPrice and 12345) or nil end,
+                vendor = function() return c.vendorPrice and 12345 or nil end,
+                ah = function() return c.auctionPrice and 1234500 or nil end,
+                total = function(n) return n + 1 end })
         end)
     end
     for i, s in ipairs(SAMPLES) do
