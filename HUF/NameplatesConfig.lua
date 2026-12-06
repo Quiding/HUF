@@ -296,6 +296,9 @@ local function AuraPage(f)
     L:Check("Show debuffs", Opt("showDebuffs"))
     local gm, sm = Opt("debuffsMine")
     L:Check("Only my debuffs", gm, sm)
+    L:Check("Crowd control from anyone", function() return N().ccAll ~= false end, function(v) N().ccAll = v end,
+        "Polymorph, Sap, Fear, stuns and the like first in the row, whoever cast them (your other characters too), also with \"Only my debuffs\" on.")
+    L:Slider("Crowd control size (%)", 50, 200, 5, function() return N().ccSize or 100 end, function(v) N().ccSize = v end)
     L:Check("Show buffs", Opt("showBuffs"))
     L:Cycle("Which buffs", {
         { value = "ALL", text = "All" },

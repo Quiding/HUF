@@ -292,6 +292,8 @@ local function Layout(p)
     local d, bf = {}, {}
     for k, v in pairs(common) do d[k], bf[k] = v, v end
     d.enabled, d.kind, d.mine = s.showDebuffs, "HARMFUL", s.debuffsMine
+    -- crowd control (Polymorph, Sap, Fear...) from anyone first, also with "only mine"
+    d.ccAll, d.ccSize = s.ccAll ~= false, s.ccSize or 100
     d.anchor, d.growH, d.point = "BOTTOMLEFT", "RIGHT", { "BOTTOMLEFT", a, "BOTTOMLEFT", 0, 0 }
     bf.enabled, bf.kind, bf.mine = s.showBuffs, "HELPFUL", false
     bf.filter, bf.dispelBorder = s.buffFilter or "ALL", BuffMark(s)

@@ -983,6 +983,8 @@ local function BuildDefaults()
             -- auras (small icons above the name)
             showBuffs = false, showDebuffs = true,
             debuffsMine = true,         -- only the debuffs you cast
+            ccAll = true,               -- ...but crowd control from anyone, first in the row
+            ccSize = 100,               -- its icons' size (percent)
             buffFilter = "ALL",         -- ALL | PURGE (dispellable / stealable) | IMPORTANT_PURGE (important or dispellable)
             buffMark = "OFF",           -- buffs: OFF / EDGE / GLOW (golden) for their type
             buffPurgeSize = 100, buffGlowSize = 140,   -- removable buffs' size, glow size (percent)
