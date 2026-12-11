@@ -372,6 +372,17 @@ local function IconOf(b)
     end
 end
 
+-- an icon with a mask (a round one, MMT Team BiS's) can't take tex coords: the
+-- game errors. Such icons keep their own crop.
+local function Masked(tex)
+    local ok, n = pcall(function() return tex.GetNumMaskTextures and tex:GetNumMaskTextures() or 0 end)
+    return not ok or (type(n) == "number" and n > 0)
+end
+local function TexCoord(tex, ...)
+    if Masked(tex) then return end
+    pcall(tex.SetTexCoord, tex, ...)
+end
+
 function Square(b)
     local d = known[b]
     if d.sq then return end
@@ -394,7 +405,7 @@ function Square(b)
         icon:ClearAllPoints()
         icon:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
         icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
-        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        TexCoord(icon, 0.08, 0.92, 0.08, 0.92)
     end
     if not b.hufSqBg then
         b.hufSqBg = b:CreateTexture(nil, "BACKGROUND", nil, -8)
@@ -417,7 +428,7 @@ function Unsquare(b)
         icon:ClearAllPoints()
         for _, p in ipairs(sq.points) do icon:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
         if sq.w and sq.w > 0 then icon:SetSize(sq.w, sq.h) end
-        if sq.coords[1] then icon:SetTexCoord(unpack(sq.coords)) end
+        if sq.coords[1] then TexCoord(icon, unpack(sq.coords)) end
     end
     if b.hufSqBg then b.hufSqBg:Hide() b.hufSqBorder:SetShown(false) end
     d.sq = nil
@@ -492,10 +503,8 @@ function MM.LayoutPins()
     end
 end
 
-function MM.ApplyButtons()
-    if not MM.active then return end
-    local s = S()
-    for _, b in ipairs(buttons) do
+local failed = {}   -- button name -> logged once
+local function ApplyButton(b, s)
         if s.addonBar and s.buttons[known[b].name] == "PIN" then
             ToPin(b)
         elseif s.addonBar then
@@ -509,6 +518,22 @@ function MM.ApplyButtons()
             local on = Wanted(mode)
             b:SetAlpha(on and 1 or 0)
             b:EnableMouse(on and known[b].mouse)
+        end
+end
+
+function MM.ApplyButtons()
+    if not MM.active then return end
+    local s = S()
+    -- one button at a time: one an addon built oddly no longer leaves all the
+    -- ones after it outside the bag
+    for _, b in ipairs(buttons) do
+        local ok, err = pcall(ApplyButton, b, s)
+        if not ok then
+            local n = known[b].name or "?"
+            if not failed[n] then
+                failed[n] = true
+                if ns.Log then ns.Log("minimap", "button %s: %s", n, tostring(err)) end
+            end
         end
     end
     if barButton then barButton:SetShown(s.addonBar and #buttons > 0 and Wanted(s.icons.addonbar.mode)) end
