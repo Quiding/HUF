@@ -51,10 +51,50 @@ local BY_KEY = {}
 for _, b in ipairs(BARS) do BY_KEY[b.key] = b end
 AB.BY = BY_KEY
 
--- bar 1's page, as the game picks it: Shift + wheel (pages 2-6) first, then the bonus bars
--- (warrior stances, druid forms, rogue stealth, ...: pages 7-10), mind control (12)
-local MAIN_PAGING = "[possessbar]12;[bonusbar:5]11;[actionbar:2]2;[actionbar:3]3;[actionbar:4]4;[actionbar:5]5;[actionbar:6]6;"
-    .. "[bonusbar:1]7;[bonusbar:2]8;[bonusbar:3]9;[bonusbar:4]10;1"
+-- bar 1's page, as the game picks it: controlling another unit first (mind control,
+-- a possessed pet, a vehicle or an item's "override" bar: that unit's abilities), then
+-- Shift + wheel (pages 2-6), then the bonus bars (warrior stances, druid forms, rogue
+-- stealth, ...: pages 7-10). The control pages come from the game: since pages 13-15
+-- went to bars 6-8 they are 16 / 17 / 18 on this client (0.6.15 and before used 12,
+-- so mind control left bar 1 as it was).
+local function Page(fn, fallback)
+    local ok, v = pcall(function() return fn and fn() end)
+    return (ok and type(v) == "number" and v > 0) and v or fallback
+end
+local function MainPaging()
+    local vehicle = Page(GetVehicleBarIndex, 12)
+    local override = Page(GetOverrideBarIndex, 14)
+    local temp = Page(GetTempShapeshiftBarIndex, 13)
+    return ("[overridebar]%d;[vehicleui]%d;[possessbar]%d;[shapeshift]%d;[bonusbar:5]11;"):format(override, vehicle, vehicle, temp)
+        .. "[actionbar:2]2;[actionbar:3]3;[actionbar:4]4;[actionbar:5]5;[actionbar:6]6;"
+        .. "[bonusbar:1]7;[bonusbar:2]8;[bonusbar:3]9;[bonusbar:4]10;1"
+end
+AB.MainPaging = MainPaging
+
+-- while controlling another unit: a small "leave" button at bar 1's right end
+-- (vehicle: VehicleExit; mind control / possession: CancelPetPossess)
+local function LeaveButton(bar)
+    if bar.hufLeave then return bar.hufLeave end
+    local b = CreateFrame("Button", "HUF_ActionBarLeave", bar)
+    b:SetSize(20, 20)
+    b:SetPoint("LEFT", bar, "RIGHT", 4, 0)
+    b:SetNormalTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Up")
+    b:SetPushedTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Down")
+    b:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
+    b:SetScript("OnClick", function()
+        if CanExitVehicle and CanExitVehicle() and VehicleExit then pcall(VehicleExit)
+        elseif CancelPetPossess then pcall(CancelPetPossess) end
+    end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(LEAVE_VEHICLE or "Leave")
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    RegisterStateDriver(b, "visibility", "[overridebar][vehicleui][possessbar]show;hide")
+    bar.hufLeave = b
+    return b
+end
 
 -- frames that must never end up hidden with Blizzard's main bar (they live in it on some UIs)
 local KEEP = { "MicroMenuContainer", "MicroMenu", "BagsBar", "MainMenuBarBackpackButton",
@@ -415,8 +455,10 @@ local function Take(info)
         end
     end
     if info.main then
-        RegisterStateDriver(f, "page", MAIN_PAGING)
-        local page = SecureCmdOptionParse and SecureCmdOptionParse(MAIN_PAGING) or "1"
+        local paging = MainPaging()
+        RegisterStateDriver(f, "page", paging)
+        local page = SecureCmdOptionParse and SecureCmdOptionParse(paging) or "1"
+        LeaveButton(f)
         f:SetAttribute("actionpage", tonumber(page) or 1)
         for _, b in ipairs(list) do b:SetAttribute("actionpage", tonumber(page) or 1) end
     end
