@@ -591,6 +591,7 @@ local function BuildDefaults()
             growth = "DOWN",        -- members in a group: DOWN | UP | RIGHT | LEFT (also decides how groups stack)
             padX = 8, padY = 20,    -- space between groups
             gap = 4,                -- space between the members of a group (X or Y by the growth direction)
+            sort = "INDEX",         -- members in a group: INDEX (the order they joined) | NAME (alphabetical)
             anchors = {},           -- [G1..G8 / MT / PET] = { to = "SCREEN" | key, x, y } once changed by hand; else automatic
         }
         return r
