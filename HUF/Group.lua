@@ -80,6 +80,7 @@ local function InitButton(header, name)
     G.buttons[n] = b
     Frame.SetUnit(b, b:GetAttribute("unit"))
     G.UpdateThreat(b)
+    G.MakePet(b, n)
     if ns.ClickCast then ns.ClickCast.Register(b) end
     ns.Log("frame", "made group button %d (%s)", n, name)
 end
@@ -194,6 +195,7 @@ function G.Apply()
         b.s = s
         ns.Try("layout group", Frame.LayoutInner, b)
         ns.Try("update group", Frame.Update, b)
+        if b.hufPet then G.LayoutPet(b.hufPet) end
     end
 end
 
@@ -231,12 +233,87 @@ ns.On("UNIT_THREAT_SITUATION_UPDATE", function(unit)
 end)
 ns.On("PLAYER_REGEN_ENABLED", G.UpdateThreatAll)
 
+---------------------------------------------------------------------------
+-- Pets (units.party.pets): a secure unit button inside each member's button.
+-- Its unit is the member's own + "pet" (useparent-unit + unitsuffix: the game
+-- maps "party1pet" to "partypet1"), so it follows the member in combat too;
+-- shown by the game's unit watch while the pet exists.
+---------------------------------------------------------------------------
+G.pets = {}
+local function PetUnit(unit)
+    if unit == "player" then return "pet" end
+    local n = type(unit) == "string" and unit:match("^party(%d)$")
+    return n and ("partypet" .. n) or nil
+end
+G.PetUnit = PetUnit
+
+function G.MakePet(b, n)
+    if b.hufPet or InCombatLockdown() then return end
+    local p = CreateFrame("Button", "HUF_PartyPet" .. n, b, "SecureUnitButtonTemplate")
+    p:SetAttribute("useparent-unit", true)
+    p:SetAttribute("unitsuffix", "pet")
+    p:SetAttribute("*type1", "target")
+    p:SetAttribute("useOnKeyDown", false)
+    p:RegisterForClicks("AnyUp")
+    p.hufLabel = "partypet" .. n
+    p.previewTitle = "Group pet"
+    local ok, err = pcall(Frame.Build, p, "partypet", true)
+    if not ok then ns.LogError("group pet " .. n, err) return end
+    p:HookScript("OnShow", function(self) Frame.Update(self) end)
+    b.hufPet = p
+    p.hufOwner = b
+    G.pets[n] = p
+    if ns.ClickCast then ns.ClickCast.Register(p) end
+    G.LayoutPet(p)
+    Frame.SetUnit(p, PetUnit(b.hunit))
+end
+
+-- size, place and the unit watch (out of combat: secure buttons)
+function G.LayoutPet(p)
+    local s = S()
+    local ps = s.pets
+    if not ps then return end
+    ns.RunOOC("group:pet:" .. p:GetName(), function()
+        local owner = p.hufOwner
+        local w = ps.width or s.width
+        local h = ps.height or s.height
+        p:SetSize(w, h)
+        p:SetScale(ps.scale or 1)
+        local pos = ps.pos or "AUTO"
+        if pos == "AUTO" then pos = (G.Growth(s.group).dx ~= 0) and "BELOW" or "RIGHT" end
+        local gap = (ps.padding or 2) / (ps.scale or 1)
+        p:ClearAllPoints()
+        if pos == "LEFT" then p:SetPoint("RIGHT", owner, "LEFT", -gap, 0)
+        elseif pos == "ABOVE" then p:SetPoint("BOTTOM", owner, "TOP", 0, gap)
+        elseif pos == "BELOW" then p:SetPoint("TOP", owner, "BOTTOM", 0, -gap)
+        else p:SetPoint("LEFT", owner, "RIGHT", gap, 0) end
+        if ps.enabled and s.enabled then
+            if not p.hufWatched then RegisterUnitWatch(p) p.hufWatched = true end
+        else
+            if p.hufWatched then UnregisterUnitWatch(p) p.hufWatched = nil end
+            p:Hide()
+        end
+        Frame.LayoutSecure(p)
+    end)
+    p.s = ns.UnitSettings("partypet")
+    ns.Try("layout group pet", Frame.LayoutInner, p)
+    ns.Try("update group pet", Frame.Update, p)
+end
+
+function G.PetUnits()
+    for _, b in ipairs(G.buttons) do
+        if b.hufPet then Frame.SetUnit(b.hufPet, PetUnit(b.hunit)) end
+    end
+end
+ns.On("UNIT_PET", function() G.PetUnits() end)
+
 -- names, classes and units move around when the group changes
 local function RosterChanged()
     for _, b in ipairs(G.buttons) do
         local unit = b:GetAttribute("unit")
         if unit ~= b.hunit then Frame.SetUnit(b, unit) elseif unit then Frame.Update(b) end
         G.UpdateThreat(b)
+        if b.hufPet then Frame.SetUnit(b.hufPet, PetUnit(b.hunit)) end
     end
 end
 ns.On("GROUP_ROSTER_UPDATE", RosterChanged)

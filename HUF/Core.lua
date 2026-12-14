@@ -81,7 +81,33 @@ local function SubView(prof, field)
     end
     return v
 end
+-- the group's pet frames: the group frame's settings with the pets' own size,
+-- background, opacity and texts; no power bar, buffs / debuffs, cast bar or portrait
+local PET_OWN = { width = true, height = true, frameBg = true, frameBgColor = true, frameBgAlpha = true }
+local PET_OFF = { power = true, debuffs = true, buffs = true, castBar = true, portrait = true }
+local petViews = setmetatable({}, { __mode = "k" })
+local function PetView(party)
+    local v = petViews[party]
+    if v then return v end
+    local off = {}
+    v = setmetatable({}, { __index = function(_, k)
+        local p = party.pets or {}
+        if k == "texts" then return p.texts or party.texts end
+        if k == "alpha" then return p.alpha or 1 end
+        if k == "scale" then return 1 end
+        if PET_OWN[k] and p[k] ~= nil then return p[k] end
+        if PET_OFF[k] and type(party[k]) == "table" then
+            off[k] = off[k] or setmetatable({ enabled = false }, { __index = party[k] })
+            return off[k]
+        end
+        return party[k]
+    end })
+    petViews[party] = v
+    return v
+end
+
 function ns.UnitSettings(key)
+    if key == "partypet" then return PetView(ns.db.units.party) end
     if key == "raid" or key == "raidmt" or key == "raidpet" then
         local r = ns.db.raid
         local prof = r.profiles[r.profile] or r.profiles.BASIC
@@ -498,6 +524,15 @@ local function BuildDefaults()
     g.buffs.position, g.buffs.offset = "BELOW_LEFT", 8     -- my HoTs under the frame
     g.debuffs.debuffEdge = "AUTO"      -- edge round the frame: my MMT team can dispel it, else I can
     g.castBar.enabled = true
+    -- the members' pets (Group page > Pets): a small frame at each member. Size,
+    -- background and look follow the group frame while not set here (nil)
+    g.pets = {
+        enabled = true,
+        pos = "AUTO",               -- AUTO (beside the member in a vertical group, under it in a row) | LEFT | RIGHT | ABOVE | BELOW
+        padding = 2,                -- gap to the member's frame
+        scale = 1, alpha = 1,       -- on top of the group frame's
+        texts = { health = Texts({ CENTER = { "[name]", 11 } }), power = Texts() },
+    }
     g.group = {
         showPlayer = true,          -- me in the group frames
         orientation = "DOWN",       -- growth: DOWN (vertical, top to bottom) | UP | RIGHT (horizontal, left to right) | LEFT

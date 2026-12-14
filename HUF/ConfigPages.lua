@@ -854,6 +854,50 @@ local SHORT = { TOPLEFT = "TL", TOP = "T", TOPRIGHT = "TR", LEFT = "L", CENTER =
     BOTTOMLEFT = "BL", BOTTOM = "B", BOTTOMRIGHT = "BR" }
 
 -- getTexts (optional): the texts table to edit (raid frames: groups / main tanks / pets)
+-- Group page > Pets: the members' pet frames. Size, background follow the group
+-- frame until set here (the slider / dropdown shows the group's value till then)
+local function PetsPage(f)
+    local G0 = function() return U("party") end
+    local P = function() return U("party").pets end
+    local function Own(k)
+        return function() local v = P()[k] if v == nil then v = G0()[k] end return v end,
+               function(v) P()[k] = v end
+    end
+    local L = UI.Column(f, 0, 0, COL_W)
+    L:Header("Pets of the group")
+    L:Check("Show pet frames", function() return P().enabled end, function(v) P().enabled = v end,
+        "A small frame for each member's pet (hunter, warlock ...), at that member's frame. Click: target the pet.")
+    L:Cycle("Position", {
+        { value = "AUTO", text = "Like the group's orientation" },
+        { value = "LEFT", text = "Left of the member" },
+        { value = "RIGHT", text = "Right of the member" },
+        { value = "ABOVE", text = "Above the member" },
+        { value = "BELOW", text = "Below the member" },
+    }, function() return P().pos end, function(v) P().pos = v end,
+        "Like the group's orientation: beside the member when the group runs top to bottom, under it when the group runs in a row. Above / below in a vertical group (or left / right in a row) needs more padding between the members.")
+    L:Slider("Padding to the member", 0, 40, 1, function() return P().padding end, function(v) P().padding = v end)
+    L:Header("Size")
+    local gw, sw = Own("width")
+    L:Slider("Width", 30, 400, 1, gw, sw).EnableInput()
+    local gh, sh = Own("height")
+    L:Slider("Height", 8, 80, 1, gh, sh).EnableInput()
+    L:Slider("Scale", 0.5, 2, 0.05, function() return P().scale end, function(v) P().scale = v end, "%.2f")
+    L:Slider("Opacity", 0.1, 1, 0.05, function() return P().alpha end, function(v) P().alpha = v end, "%.2f")
+    L:Button("Same size as the group frames", function() P().width, P().height = nil, nil ns.Refresh() end)
+    local R = UI.Column(f, COL2_X, 0, COL_W)
+    R:Header("Background")
+    local gb, sb = Own("frameBg")
+    R:Cycle("Picture", BackgroundChoices, gb, sb)
+    local gc, sc = Own("frameBgColor")
+    R:Color("Colour", gc, sc)
+    local ga, sa = Own("frameBgAlpha")
+    R:Slider("Opacity", 0, 1, 0.05, ga, sa, "%.2f")
+    R:Button("Same background as the group frames", function()
+        P().frameBg, P().frameBgColor, P().frameBgAlpha = nil, nil, nil ns.Refresh()
+    end)
+    R:Note("Bar colours, textures and the range fading follow the group frame. The pet's name shows in the middle.")
+end
+
 local function TextsPage(f, key, page, getTexts)
     local Tx = getTexts or function() return U(key).texts end
     local bar, anchor = "health", nil
@@ -1183,6 +1227,7 @@ local function UnitPage(key)
         if not info.polled then tabs[#tabs + 1] = { "cast", "Cast bar" } end
         if key == "target" then tabs[#tabs + 1] = { "combo", "Combo points" } end
         if key == "pet" then tabs[#tabs + 1] = { "happy", "Happiness" } end
+        if key == "party" then tabs[#tabs + 1] = { "pets", "Pets" } end
         local subs = {}
         local strip
         local function Show(k)
@@ -1203,6 +1248,7 @@ local function UnitPage(key)
         if not info.polled then subs.cast = SubFrame(page); CastPage(subs.cast, key) end
         if key == "target" then subs.combo = SubFrame(page); ComboPage(subs.combo, key) end
         if key == "pet" then subs.happy = SubFrame(page); HappinessPage(subs.happy, key) end
+        if key == "party" then subs.pets = SubFrame(page); PetsPage(subs.pets) end
         strip:Bind(subs, Show)
         Show("frame")
     end
