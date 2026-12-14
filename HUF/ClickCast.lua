@@ -118,13 +118,35 @@ local function Clause(b)
     return ("[@mouseover%s] %s"):format(cond, b.spell)
 end
 
--- a game macro's text by name (character or account macro), nil when gone
+-- a game macro's text by name (character or account macro), nil when gone.
+-- Three ways, the first that gives text: GetMacroBody(name), the index by name,
+-- every macro's name compared (trimmed, any case). Also says which way worked.
+local function Body(v) if type(v) == "string" and v ~= "" then return v end end
 local function MacroBody(name)
-    if not (GetMacroIndexByName and GetMacroInfo) then return nil end
-    local ok, i = pcall(GetMacroIndexByName, name)
-    if not ok or not i or i == 0 then return nil end
-    local okI, _, _, body = pcall(GetMacroInfo, i)
-    if okI and type(body) == "string" and body ~= "" then return body end
+    if type(name) ~= "string" then return nil, "no name" end
+    name = ns.Trim(name)
+    if name == "" then return nil, "no name" end
+    if GetMacroBody then
+        local ok, b = pcall(GetMacroBody, name)
+        if ok and Body(b) then return b, "by name" end
+    end
+    if GetMacroInfo then
+        if GetMacroIndexByName then
+            local ok, i = pcall(GetMacroIndexByName, name)
+            if ok and type(i) == "number" and i > 0 then
+                local okI, _, _, b = pcall(GetMacroInfo, i)
+                if okI and Body(b) then return b, "index " .. i end
+            end
+        end
+        local want = name:lower()
+        for i = 1, (MAX_ACCOUNT_MACROS or 120) + (MAX_CHARACTER_MACROS or 30) do
+            local okI, n, _, b = pcall(GetMacroInfo, i)
+            if okI and type(n) == "string" and ns.Trim(n):lower() == want and Body(b) then
+                return b, "search, index " .. i
+            end
+        end
+    end
+    return nil, "not found"
 end
 CC.MacroBody = MacroBody
 -- /cast and /use lines with no [condition]: on the unit under the mouse
@@ -302,6 +324,15 @@ function CC.Report(add)
     local count = 0
     for _ in pairs(registered) do count = count + 1 end
     add(("click-cast: enabled=%s bindings=%d usable=%d frames=%d"):format(tostring(d.enabled), #d.bindings, #keys, count))
+    for _, b in ipairs(d.bindings) do
+        if type(b.macro) == "string" and b.macro ~= "" then
+            local body, how = MacroBody(b.macro)
+            add(("  macro binding %s: '%s' -> %s%s"):format(tostring(b.key), b.macro, how,
+                body and (" (" .. #body .. " letters)") or ""))
+        elseif type(b.spell) == "string" and b.spell:lower():find("macro") then
+            add(("  binding %s: spell text '%s' (not read as a macro)"):format(tostring(b.key), b.spell))
+        end
+    end
     for _, k in ipairs(keys) do add(("  %s: %s"):format(k, macros[k])) end
 end
 
