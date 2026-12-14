@@ -125,8 +125,11 @@ local DIFF = {
 -- the mobs' (grey mobs that still gave experience)
 local function GreyLevel(me, quest)
     if quest and UnitQuestTrivialLevelRange then
+        -- the game: green while (your level - quest level) <= the range, so the
+        -- highest grey level is one below me - range (0.6.16 and before greyed
+        -- the last green level: a level 45 quest at 53 with range 8)
         local r = Safe(UnitQuestTrivialLevelRange, "player")
-        if type(r) == "number" then return me - r end
+        if type(r) == "number" then return me - r - 1 end
     end
     if me <= 5 then return 0 end
     if me <= 39 then return me - math.floor(me / 10) - 5 end
@@ -138,6 +141,11 @@ end
 -- GetCreatureDifficultyColor answers orange for a mob of your level there.
 local function LevelColor(level, quest)
     if not level or level <= 0 then return DIFF.red end   -- skull
+    -- quests: the game's own quest colour, as its quest log shows it
+    if quest and GetQuestDifficultyColor then
+        local c = Safe(GetQuestDifficultyColor, level)
+        if type(c) == "table" and type(c.r) == "number" then return c end
+    end
     local me = Safe(UnitEffectiveLevel or UnitLevel, "player") or Safe(UnitLevel, "player")
     if type(me) ~= "number" then
         for _, fn in ipairs({ GetCreatureDifficultyColor, GetQuestDifficultyColor }) do
