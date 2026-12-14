@@ -10,6 +10,12 @@
 -- so it hits the unit under the mouse, like a @mouseover macro. Spell names
 -- are the real ones (the game resolves them), never privacy names.
 --
+-- A binding can run one of the game's macros instead (b.macro = its name):
+-- its text goes on the key as it is, except that /cast and /use lines without
+-- a [condition] get [@mouseover], so they hit the frame under the mouse. A
+-- macro takes its key whatever "when" says (a macro can't be one clause).
+-- Edited in the game's macro window: applied again (out of combat).
+--
 -- Bindings belong to the character (spells differ by class), not to the
 -- profile: HUFDB.clickcast["First Last-Realm"].
 
@@ -112,6 +118,54 @@ local function Clause(b)
     return ("[@mouseover%s] %s"):format(cond, b.spell)
 end
 
+-- a game macro's text by name (character or account macro), nil when gone
+local function MacroBody(name)
+    if not (GetMacroIndexByName and GetMacroInfo) then return nil end
+    local ok, i = pcall(GetMacroIndexByName, name)
+    if not ok or not i or i == 0 then return nil end
+    local okI, _, _, body = pcall(GetMacroInfo, i)
+    if okI and type(body) == "string" and body ~= "" then return body end
+end
+CC.MacroBody = MacroBody
+-- /cast and /use lines with no [condition]: on the unit under the mouse
+local MOUSEOVER_CMDS = { ["/cast"] = true, ["/use"] = true, ["/castsequence"] = true }
+local function Mouseover(body)
+    local out = {}
+    for line in (body .. "\n"):gmatch("(.-)\r?\n") do
+        local cmd, rest = line:match("^%s*(/%a+)%s+(.+)$")
+        if cmd and MOUSEOVER_CMDS[cmd:lower()] and not rest:find("[", 1, true) then
+            line = cmd .. " [@mouseover] " .. rest
+        end
+        out[#out + 1] = line
+    end
+    return table.concat(out, "\n")
+end
+CC.Mouseover = Mouseover
+
+-- the game's macros for the picker: { value = "macro:Name", text = "Macro: Name" }
+function CC.Macros()
+    local list = {}
+    if not (GetNumMacros and GetMacroInfo) then return list end
+    local ok, global, char = pcall(GetNumMacros)
+    if not ok then return list end
+    local MAXG = MAX_ACCOUNT_MACROS or 120
+    local function Add(i)
+        local okI, name = pcall(GetMacroInfo, i)
+        if okI and type(name) == "string" and name ~= "" then
+            list[#list + 1] = { value = "macro:" .. name, text = "Macro: " .. name }
+        end
+    end
+    if (char or 0) > 0 then
+        list[#list + 1] = { header = true, text = "This character's macros" }
+        for i = MAXG + 1, MAXG + char do Add(i) end
+    end
+    if (global or 0) > 0 then
+        list[#list + 1] = { header = true, text = "Account macros" }
+        for i = 1, global do Add(i) end
+    end
+    return list
+end
+
 -- { key = { macro text } } of the usable bindings
 function CC.Plan()
     local byKey, order = {}, {}
@@ -119,7 +173,12 @@ function CC.Plan()
     if not d.enabled then return {}, {} end
     for _, b in ipairs(d.bindings) do
         local spell = type(b.spell) == "string" and ns.Trim(b.spell) or ""
-        if spell ~= "" and Split(b.key) then
+        local macro = type(b.macro) == "string" and ns.Trim(b.macro) or ""
+        if macro ~= "" and Split(b.key) then
+            local k = b.key
+            if not byKey[k] then byKey[k] = { first = {}, rest = {} } order[#order + 1] = k end
+            byKey[k].macro = byKey[k].macro or macro
+        elseif spell ~= "" and Split(b.key) then
             local k = b.key
             if not byKey[k] then byKey[k] = { first = {}, rest = {} } order[#order + 1] = k end
             local e = { spell = spell, when = b.when }
@@ -127,14 +186,21 @@ function CC.Plan()
             else table.insert(byKey[k].rest, e) end
         end
     end
-    local macros = {}
+    local macros, keys = {}, {}
     for _, k in ipairs(order) do
-        local clauses = {}
-        for _, e in ipairs(byKey[k].first) do clauses[#clauses + 1] = Clause(e) end
-        for _, e in ipairs(byKey[k].rest) do clauses[#clauses + 1] = Clause(e) end
-        macros[k] = "/cast " .. table.concat(clauses, "; ")
+        local body = byKey[k].macro and MacroBody(byKey[k].macro)
+        if body then
+            macros[k] = Mouseover(body)
+        else
+            -- (a macro that's gone: the key's spells, if it has any)
+            local clauses = {}
+            for _, e in ipairs(byKey[k].first) do clauses[#clauses + 1] = Clause(e) end
+            for _, e in ipairs(byKey[k].rest) do clauses[#clauses + 1] = Clause(e) end
+            if #clauses > 0 then macros[k] = "/cast " .. table.concat(clauses, "; ") end
+        end
+        if macros[k] then keys[#keys + 1] = k end
     end
-    return macros, order
+    return macros, keys
 end
 
 ---------------------------------------------------------------------------
@@ -287,3 +353,9 @@ function CC.Spells()
 end
 
 ns.OnLogin(function() CC.Apply() end)
+-- a macro edited in the game's macro window: its new text on the keys
+ns.On("UPDATE_MACROS", function()
+    for _, b in ipairs(CC.Data().bindings or {}) do
+        if type(b.macro) == "string" and b.macro ~= "" then CC.Apply() return end
+    end
+end)

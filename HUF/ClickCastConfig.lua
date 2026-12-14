@@ -1,6 +1,6 @@
 -- HUF: settings page for click-casting (GENERAL > Click-cast).
--- One row per binding: spell (typed or picked from the spellbook), key or
--- mouse button (press it), when it works, remove.
+-- One row per binding: spell or macro (typed, or picked from the spellbook /
+-- the game's macros), key or mouse button (press it), when it works, remove.
 
 local _, ns = ...
 local UI = ns.UI
@@ -113,7 +113,13 @@ ns.RegisterPage("clickcast", "Click-Casting", "general", function(page)
         r.spell:SetScript("OnTextChanged", function(self, user)
             self:UpdatePlaceholder()
             local e = Entry(r)
-            if user and e then e.spell = self:GetText() end
+            if user and e then
+                -- "macro: Name" runs that game macro
+                local text = self:GetText()
+                local m = text:match("^%s*[Mm]acro:%s*(.-)%s*$")
+                if m and m ~= "" then e.macro, e.spell = m, ""
+                else e.macro, e.spell = nil, text end
+            end
         end)
         local function Commit(self)
             self:ClearFocus()
@@ -122,9 +128,15 @@ ns.RegisterPage("clickcast", "Click-Casting", "general", function(page)
         r.spell:SetScript("OnEnterPressed", Commit)
         r.spell:HookScript("OnEditFocusLost", function() CC.Apply() end)
 
-        r.book = UI.Dropdown(r, W_BOOK, "Book", function() return CC.Spells() end, function() return nil end, function(v)
+        r.book = UI.Dropdown(r, W_BOOK, "Book", function()
+            local l = CC.Spells()
+            for _, m in ipairs(CC.Macros()) do l[#l + 1] = m end
+            return l
+        end, function() return nil end, function(v)
             local e = Entry(r)
-            if e then e.spell = v end
+            local m = type(v) == "string" and v:match("^macro:(.+)$")
+            if e and m then e.macro, e.spell = m, ""
+            elseif e then e.macro, e.spell = nil, v end
             CC.Apply()
             Render()
         end)
@@ -185,7 +197,9 @@ ns.RegisterPage("clickcast", "Click-Casting", "general", function(page)
             local e = data[idx]
             r.index = idx
             if e then
-                if not r.spell:HasFocus() then r.spell:SetText(e.spell or "") end
+                if not r.spell:HasFocus() then
+                    r.spell:SetText((e.macro and e.macro ~= "") and ("Macro: " .. e.macro) or (e.spell or ""))
+                end
                 r.spell:UpdatePlaceholder()
                 local kt = CC.KeyText(e.key)
                 r.key.label:SetText(dup[idx] and ("|cffff6060" .. kt .. "|r") or kt)
@@ -214,7 +228,8 @@ ns.RegisterPage("clickcast", "Click-Casting", "general", function(page)
     hint:SetJustifyH("LEFT")
     hint:SetWordWrap(true)
     hint:SetTextColor(0.6, 0.6, 0.6)
-    hint:SetText("One key can hold two spells: one for in combat, one for out of combat. A binding on plain left or right click replaces targeting or the menu. Changes made in combat apply when it ends. Scroll the list with the mouse wheel.")
+    hint:SetText("One key can hold two spells: one for in combat, one for out of combat. A binding on plain left or right click replaces targeting or the menu. Changes made in combat apply when it ends. Scroll the list with the mouse wheel. " ..
+        "Macros (Book list, or type macro: Name): /cast and /use lines without [ ] hit the frame under the mouse; a macro holds its key in and out of combat.")
 
     table.insert(page.widgets, { Refresh = Render })
 end)
