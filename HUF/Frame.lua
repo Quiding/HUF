@@ -810,6 +810,7 @@ local function AuraCfg(f, which)
         -- important buffs: only these spells, from anyone
         spellIDs = which == "important" and ns.IMPORTANT_BUFFS or nil,
         spellCand = which == "important" and IMPORTANT_CAND or nil,
+        stackSame = which == "important" or nil,    -- one icon per buff, the number of casters on it
     }
 end
 

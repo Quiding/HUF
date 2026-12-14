@@ -951,10 +951,70 @@ function Row:SetLevel(level)
     if self.c then pcall(self.c.SetFrameLevel, self.c, level) end
 end
 
+-- the same buff from several casters as one icon with their count (HoTs stack
+-- on Forever: two druids' Rejuvenation = one icon "2", no sweep from 2 up)
+function Row:ScanStacked()
+    local cfg, unit = self.cfg, self.unit
+    local max = cfg.perRow * cfg.rows
+    local order, byKey = {}, {}
+    for i = 1, 40 do
+        local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HELPFUL")
+        if not ok then
+            self:Fail("reading " .. unit .. " (back to the game's display)", a)
+            self.scanBlocked, self.noEngine = true, false
+            self:Configure(cfg)
+            return nil
+        end
+        if type(a) ~= "table" then break end
+        local sid = a.spellId
+        if not ns.IsSecret(sid) and (not cfg.spellIDs or cfg.spellIDs[sid]) then
+            local name = a.name
+            local key = (not ns.IsSecret(name) and name) or sid
+            local e = byKey[key]
+            if e then
+                e.count = e.count + 1
+            else
+                e = { a = a, count = 1 }
+                byKey[key] = e
+                order[#order + 1] = e
+            end
+        end
+    end
+    local n = 0
+    for _, e in ipairs(order) do
+        if n >= max then break end
+        n = n + 1
+        local a = e.a
+        local b = self:Icon(n)
+        self:Place(b, n)
+        ShowType(b.d, false)
+        pcall(b.d.icon.SetTexture, b.d.icon, a.icon)
+        b.d.count:SetText(e.count >= 2 and e.count or "")
+        local dur, exp = a.duration, a.expirationTime
+        if e.count < 2 and not ns.IsSecret(dur) and not ns.IsSecret(exp) and type(dur) == "number"
+            and type(exp) == "number" and dur > 0 then
+            b.d.cd:SetCooldown(exp - dur, dur)
+            b.d.cd:Show()
+        else
+            b.d.cd:Hide()
+        end
+        b:Show()
+    end
+    return n
+end
+
 function Row:Scan()
     local cfg = self.cfg
     local n = 0
     local unit = self.unit
+    if cfg and cfg.enabled and cfg.stackSame and unit and not self.c and C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+        and ns.Bool(UnitExists(unit)) then
+        local m = self:ScanStacked()
+        if m == nil then return end
+        self:FitHolder(m)
+        for i = m + 1, #self.icons do self.icons[i]:Hide() end
+        return
+    end
     if cfg and cfg.enabled and unit and not self.c and C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
         and ns.Bool(UnitExists(unit)) then
         local g = A.Groups(cfg)
@@ -1026,6 +1086,10 @@ function Row:Configure(cfg)
         self:Disable()
         return
     end
+    -- rows that merge the same buff from several casters read the auras
+    -- themselves (the game's containers show every copy); if reading is
+    -- refused, the container after all (copies apart)
+    if cfg.stackSame and not self.scanBlocked then self.noEngine = true end
     if not self.c and not self.noEngine and Engine() then
         local ok, err = pcall(self.BuildEngine, self)
         if not ok then
