@@ -104,10 +104,18 @@ function ns.BuildLootFeedTile(page, x, y, w, h)
         "A short list of what you gain (items, money, reputation, currencies, skill ups); each row fades out after a few seconds. Move it in unlock mode."))
     -- "My MMT team" only with MMT loaded (then also the default)
     local whoList = { { value = "SELF", text = "Only me" } }
-    if LF.HasMMT() then whoList[#whoList + 1] = { value = "TEAM", text = "My MMT team" } end
+    if LF.HasMMT() then
+        whoList[#whoList + 1] = { value = "AUTO", text = "Automatic (team in group when all are)" }
+        whoList[#whoList + 1] = { value = "TEAM_GROUP", text = "My MMT team in my group" }
+        whoList[#whoList + 1] = { value = "TEAM", text = "My MMT team (anywhere)" }
+    end
     whoList[#whoList + 1] = { value = "GROUP", text = "Everyone in the group" }
-    Gated(L:Cycle("Show loot of", whoList, function() return LF.Who() end, S("who"),
-        "Others' rows start with who got it (MMT's privacy name for your team). Outside instances from the chat lines; in instances the game hides others' lines, but MMT passes on what your team's clients loot."))
+    Gated(L:Cycle("Show loot of", whoList, function()
+        local w = ns.db.lootFeed.who
+        if w == "AUTO" and LF.HasMMT() then return "AUTO" end
+        return LF.Who()
+    end, S("who"),
+        "Others' rows start with who got it (MMT's privacy name for your team). Outside instances from the chat lines; in instances the game hides others' lines, but MMT passes on what your team's clients loot. Team in my group: only team members in your party or raid, so not the ones questing elsewhere. Automatic: team in my group while your whole team is in the group, else the team anywhere."))
     Gated(L:Cycle("Minimum Quality", QUALITIES, G("minQuality"), S("minQuality"), "Items below this quality are not shown."))
     local vendor = Gated(UI.Check(tile, inner, "Vendor Price", G("vendorPrice"), S("vendorPrice"), "Items a vendor buys show what they sell for."))
     local ahTip = "Shows the price of Auctionator's last scan (when the Auctionator addon is installed). Not on grey items."
