@@ -105,7 +105,7 @@ function ns.BuildLootFeedTile(page, x, y, w, h)
     -- "My MMT team" only with MMT loaded (then also the default)
     local whoList = { { value = "SELF", text = "Only me" } }
     if LF.HasMMT() then
-        whoList[#whoList + 1] = { value = "AUTO", text = "Automatic (team in group when all are)" }
+        whoList[#whoList + 1] = { value = "AUTO", text = "Automatic (team in group when all online are)" }
         whoList[#whoList + 1] = { value = "TEAM_GROUP", text = "My MMT team in my group" }
         whoList[#whoList + 1] = { value = "TEAM", text = "My MMT team (anywhere)" }
     end
@@ -115,7 +115,7 @@ function ns.BuildLootFeedTile(page, x, y, w, h)
         if w == "AUTO" and LF.HasMMT() then return "AUTO" end
         return LF.Who()
     end, S("who"),
-        "Others' rows start with who got it (MMT's privacy name for your team). Outside instances from the chat lines; in instances the game hides others' lines, but MMT passes on what your team's clients loot. Team in my group: only team members in your party or raid, so not the ones questing elsewhere. Automatic: team in my group while your whole team is in the group, else the team anywhere."))
+        "Others' rows start with who got it (MMT's privacy name for your team). Outside instances from the chat lines; in instances the game hides others' lines, but MMT passes on what your team's clients loot. Team in my group: only team members in your party or raid, so not the ones questing elsewhere. Automatic: team in my group while every online member of your team is in the group (offline ones don't count), else the team anywhere."))
     Gated(L:Cycle("Minimum Quality", QUALITIES, G("minQuality"), S("minQuality"), "Items below this quality are not shown."))
     local vendor = Gated(UI.Check(tile, inner, "Vendor Price", G("vendorPrice"), S("vendorPrice"), "Items a vendor buys show what they sell for."))
     local ahTip = "Shows the price of Auctionator's last scan (when the Auctionator addon is installed). Not on grey items."

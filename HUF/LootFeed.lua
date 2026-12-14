@@ -724,7 +724,7 @@ local ITEM_KEYS = {
 ---------------------------------------------------------------------------
 -- Other people's loot (option "Show loot of": SELF / TEAM / TEAM_GROUP / AUTO / GROUP;
 -- TEAM_GROUP: the MMT team members who are in your group, nobody else;
--- AUTO: TEAM_GROUP while the whole team is in your group, else TEAM)
+-- AUTO: TEAM_GROUP while every online team member is in your group, else TEAM)
 -- Their chat lines ("Name receives loot: ...") are read outside instances
 -- (inside, the game makes them secret); for the MMT team MMT also passes
 -- each client's own loot on (MMT.OnTeamLoot), which works in instances too.
@@ -787,11 +787,11 @@ local recent = {}
 -- the MMT team members in your group, by team key. Rebuilt when the group
 -- changes; a name the game keeps secret (instances) keeps the last list.
 local teamInGroup = {}
-local wholeTeam = false     -- every other team member is in my group
+local myKey                 -- my own team key (MMT), from the last rebuild
 local function RebuildTeamInGroup()
     local M = _G.MMT
     if not (type(M) == "table" and type(M.Resolve) == "function") then return end
-    if not IsInGroup() then teamInGroup, wholeTeam = {}, false return end
+    if not IsInGroup() then teamInGroup = {} return end
     local units = {}
     if IsInRaid() then
         for i = 1, GetNumGroupMembers() do units[#units + 1] = "raid" .. i end
@@ -813,21 +813,31 @@ local function RebuildTeamInGroup()
         end
     end
     teamInGroup = found
-    -- the whole team: every key but my own is in the group
-    local me
     local okP, pn, pr = pcall(UnitName, "player")
     if okP and type(pn) == "string" and not ns.IsSecret(pn) then
         local okR, k = pcall(M.Resolve, (type(pr) == "string" and pr ~= "") and (pn .. "-" .. pr) or pn)
         if not (okR and k) then okR, k = pcall(M.Resolve, pn) end
-        me = okR and k or nil
+        myKey = okR and k or myKey
     end
-    local all = type(M.db) == "table" and type(M.db.team) == "table"
-    for key in pairs(all and M.db.team or {}) do
-        if key ~= me and not found[key] then all = false break end
-    end
-    wholeTeam = all and next(found) ~= nil or false
 end
-function LF.WholeTeamInGroup() return wholeTeam end
+-- every ONLINE team member (MMT's online state: its heartbeat and the guild
+-- roster) is in my group, and at least one is; an offline member doesn't
+-- count. Asked for each loot row, so people logging in or out count at once.
+local function WholeTeamInGroup()
+    local M = _G.MMT
+    if not (type(M) == "table" and type(M.db) == "table" and type(M.db.team) == "table") then return false end
+    if not IsInGroup() or next(teamInGroup) == nil then return false end
+    for key in pairs(M.db.team) do
+        if key ~= myKey and not teamInGroup[key] then
+            local self = type(M.IsSelf) == "function" and select(2, pcall(M.IsSelf, key)) == true
+            local okO, online = true, false
+            if type(M.IsOnline) == "function" then okO, online = pcall(M.IsOnline, key) end
+            if not self and okO and online then return false end
+        end
+    end
+    return true
+end
+LF.WholeTeamInGroup = WholeTeamInGroup
 LF.RebuildTeamInGroup = RebuildTeamInGroup
 for _, ev in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD" }) do
     ns.On(ev, function() pcall(RebuildTeamInGroup) end)
@@ -866,7 +876,7 @@ function LF.Who()
     local w = Cfg().who
     if w == nil then w = LF.HasMMT() and "TEAM" or "SELF" end
     if (w == "TEAM" or w == "TEAM_GROUP" or w == "AUTO") and not LF.HasMMT() then w = "SELF" end
-    if w == "AUTO" then w = wholeTeam and "TEAM_GROUP" or "TEAM" end
+    if w == "AUTO" then w = WholeTeamInGroup() and "TEAM_GROUP" or "TEAM" end
     return w
 end
 local function Fresh(who, link)
