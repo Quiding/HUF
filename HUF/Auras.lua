@@ -338,6 +338,8 @@ end
 -- the candidate filter of a group slot ("lead": crowd control keeps every type)
 local function Cand(cfg, key)
     local f = Eff(cfg)
+    -- a fixed list of spells (group frames' important buffs): only those
+    if cfg.spellIDs then return cfg.spellCand end
     if cfg.kind ~= "HARMFUL" then
         if f ~= "TEAM_PURGE" and f ~= "MINE_PURGE" then return nil end
         if not teamCand then ReadTeam() end
@@ -976,6 +978,9 @@ function Row:Scan()
             local id, sid = a.auraInstanceID, a.spellId
             if ns.IsSecret(id) then id = nil end
             local skip = (id and seen[id]) or (sated and not ns.IsSecret(sid) and SATED[sid])
+            if not skip and cfg.spellIDs then
+                skip = ns.IsSecret(sid) or not cfg.spellIDs[sid]
+            end
             if not skip and team and key ~= "lead" then
                 local dn = a.dispelName
                 if ns.IsSecret(dn) then dn = nil end

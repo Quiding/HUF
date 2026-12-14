@@ -416,6 +416,9 @@ function Frame.Build(f, key, secure)
         buffs = ns.Auras.NewRow(f, key .. " buffs"),
         edge = ns.Auras.NewRow(f, key .. " debuff edge"),
     }
+    if key == "party" then        -- group frames: important buffs from anyone
+        f.auraRows.important = ns.Auras.NewRow(f, key .. " important buffs")
+    end
 
     Frame.LayoutInner(f)
 
@@ -765,6 +768,7 @@ local function Hostile(f)
 end
 Frame.EnemyOnly, Frame.Hostile = EnemyOnly, Hostile
 
+local IMPORTANT_CAND = { includeSpellIDs = ns.IMPORTANT_BUFFS }
 local function AuraCfg(f, which)
     local a = f.s[which]
     -- buffs on someone you can't attack: a purge filter would show the buffs an
@@ -774,7 +778,10 @@ local function AuraCfg(f, which)
         f.auraHostile = Hostile(f)
         friendly = not f.auraHostile
     end
+    if not a then return { enabled = false, kind = "HELPFUL", size = 1, gap = 0, perRow = 1, rows = 1,
+        countSize = 9, borderSize = 0, anchor = "TOPLEFT", growH = "RIGHT", growV = "DOWN", point = { "CENTER", f, "CENTER", 0, 0 } } end
     local filter = (friendly and PURGE_FILTERS[a.filter]) and "ALL" or a.filter
+    if which == "important" then filter = "ALL" end
     local pos = AURA_POS[a.position] or AURA_POS.BELOW_LEFT
     local flow, growH = pos[3], pos[4]
     -- growth picked by hand: the first icon moves to the other side
@@ -785,7 +792,7 @@ local function AuraCfg(f, which)
     return {
         enabled = a.enabled and f.s.enabled,
         kind = which == "debuffs" and "HARMFUL" or "HELPFUL",
-        mine = a.mine, size = a.size, gap = a.gap, perRow = a.perRow, rows = a.rows,
+        mine = which ~= "important" and a.mine or false, size = a.size, gap = a.gap, perRow = a.perRow, rows = a.rows,
         countSize = a.countSize, timer = a.timer, timerText = a.timerText, timerSize = a.timerSize,
         filter = filter, ccFirst = a.ccFirst, hideSated = a.hideSated,
         borderSize = a.borderSize,
@@ -800,6 +807,9 @@ local function AuraCfg(f, which)
         anchor = flow, growH = growH, growV = pos[5],
         point = { pos[1], f, pos[2], a.x + pos[6] * a.offset, a.y + pos[7] * a.offset },
         level = f.textLayer and (f.textLayer:GetFrameLevel() + 2) or nil,
+        -- important buffs: only these spells, from anyone
+        spellIDs = which == "important" and ns.IMPORTANT_BUFFS or nil,
+        spellCand = which == "important" and IMPORTANT_CAND or nil,
     }
 end
 
@@ -832,7 +842,7 @@ function Frame.LayoutAuras(f)
         if f.secure then
             row:Configure(cfg)
         else
-            row:Preview(cfg, (which == "edge" and 0) or (which == "debuffs" and 3) or 4)     -- unlock mode
+            row:Preview(cfg, (which == "edge" and 0) or (which == "debuffs" and 3) or (which == "important" and 2) or 4)     -- unlock mode
         end
     end
 end

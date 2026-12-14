@@ -1104,6 +1104,16 @@ local function AuraPage(f, key, which)
     R:Slider("Horizontal offset", -200, 200, 1, Opt(T, "x"))
     R:Slider("Vertical offset", -200, 200, 1, Opt(T, "y"))
     R:Note("Unlock frames to see where the icons go. They fill a row, then start the next one.")
+    if key == "party" and not debuffs then
+        local I = function() return U(key).important end
+        R:Header("Important buffs (anyone's)")
+        local gi, si = Opt(I, "enabled")
+        R:Check("Show important buffs from anyone", gi, si, "On every member, whoever cast them: "
+            .. table.concat(ns.IMPORTANT_BUFF_NAMES, ", ") .. ".")
+        R:Cycle("Position", AURA_POSITIONS, Opt(I, "position"))
+        R:Slider("Icons per row", 1, 6, 1, Opt(I, "perRow"))
+        R:Slider("Icon size", 8, 30, 1, Opt(I, "size"))
+    end
     if key == "player" and not debuffs then
         local S = function() return U(key) end
         R:Header("Blizzard")

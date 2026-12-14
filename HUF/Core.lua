@@ -84,7 +84,7 @@ end
 -- the group's pet frames: the group frame's settings with the pets' own size,
 -- background, opacity and texts; no power bar, buffs / debuffs, cast bar or portrait
 local PET_OWN = { width = true, height = true, frameBg = true, frameBgColor = true, frameBgAlpha = true }
-local PET_OFF = { power = true, debuffs = true, buffs = true, castBar = true, portrait = true }
+local PET_OFF = { power = true, debuffs = true, buffs = true, castBar = true, portrait = true, important = true }
 local petViews = setmetatable({}, { __mode = "k" })
 local function PetView(party)
     local v = petViews[party]
@@ -105,6 +105,21 @@ local function PetView(party)
     petViews[party] = v
     return v
 end
+
+-- the buffs the group frames show from anyone ("Important buffs"), every rank
+ns.IMPORTANT_BUFFS = {}
+for _, id in ipairs({
+    139, 6074, 6075, 6076, 6077, 6078, 10927, 10928, 10929, 25315,              -- Renew
+    8936, 8938, 8939, 8940, 8941, 9750, 9856, 9857, 9858,                       -- Regrowth
+    774, 1058, 1430, 2090, 2091, 3627, 8910, 9839, 9840, 9841, 25299,           -- Rejuvenation
+    48438, 53248, 53249, 53251,                                                 -- Wild Growth
+    642, 1020,                                                                  -- Divine Shield
+    1022, 5599, 10278,                                                          -- Blessing of Protection
+    29166,                                                                      -- Innervate
+    19752, 19753,                                                               -- Divine Intervention
+}) do ns.IMPORTANT_BUFFS[id] = true end
+ns.IMPORTANT_BUFF_NAMES = { "Renew", "Regrowth", "Rejuvenation", "Wild Growth", "Divine Shield",
+    "Blessing of Protection", "Innervate", "Divine Intervention" }
 
 function ns.UnitSettings(key)
     if key == "partypet" then return PetView(ns.db.units.party) end
@@ -522,6 +537,10 @@ local function BuildDefaults()
     g.debuffs = AuraRow(true, "ABOVE_RIGHT")
     for _, r in ipairs({ g.buffs, g.debuffs }) do r.size, r.perRow, r.rows, r.offset = 16, 5, 1, 1 end
     g.buffs.position, g.buffs.offset = "BELOW_LEFT", 8     -- my HoTs under the frame
+    -- important buffs from anyone (HoTs, shields, Innervate ... - ns.IMPORTANT_BUFFS):
+    -- inside the frame at its top right, right aligned, 2 per row
+    g.important = AuraRow(true, "INSIDE_TOPRIGHT")
+    g.important.size, g.important.perRow, g.important.rows, g.important.gap, g.important.offset = 14, 2, 2, 1, 1
     g.debuffs.debuffEdge = "AUTO"      -- edge round the frame: my MMT team can dispel it, else I can
     g.castBar.enabled = true
     -- the members' pets (Group page > Pets): a small frame at each member. Size,
