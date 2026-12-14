@@ -334,6 +334,25 @@ function CC.Report(add)
         end
     end
     for _, k in ipairs(keys) do add(("  %s: %s"):format(k, macros[k])) end
+    -- what a shown frame really has on its mouse buttons (what a click runs)
+    local probe
+    for b in pairs(registered) do
+        if b:IsVisible() and b:GetAttribute("unit") then probe = b break end
+    end
+    if probe then
+        add(("  on frame %s (unit %s):"):format(tostring(probe.hufLabel or probe:GetName()), tostring(probe:GetAttribute("unit"))))
+        for _, k in ipairs(keys) do
+            local base, alt, ctrl, shift = Split(k)
+            local n = MouseNumber(base)
+            if n then
+                local p = Prefix(alt, ctrl, shift)
+                local t = probe:GetAttribute(p .. "type" .. n)
+                local m = probe:GetAttribute(p .. "macrotext" .. n)
+                add(("    %s: type=%s text=%s"):format(p .. "type" .. n, tostring(t),
+                    m and (m:gsub("\n", " | ")) or "nil"))
+            end
+        end
+    end
 end
 
 ---------------------------------------------------------------------------
