@@ -292,9 +292,9 @@ function ns.ProfileParts(t)
             local units = type(t.units) == "table" and t.units or {}
             for _, list in ipairs({ ns.UNITS, ns.GROUPS }) do
                 for _, u in ipairs(list) do
-                    if type(units[u.key]) == "table" then
-                        parts[#parts + 1] = { title = u.title, tbl = units[u.key], on = true, path = { "units", u.key } }
-                    end
+                    -- not in the text = the exporter had the defaults: imported as {} (defaults)
+                    local tbl = type(units[u.key]) == "table" and units[u.key] or {}
+                    parts[#parts + 1] = { title = u.title, tbl = tbl, on = true, path = { "units", u.key } }
                 end
             end
         elseif e == "OTHER" then
@@ -308,8 +308,13 @@ function ns.ProfileParts(t)
             for _, k in ipairs(rest) do
                 parts[#parts + 1] = { title = k, tbl = t[k], on = true, path = { k } }
             end
-        elseif type(t[e[1]]) == "table" then
-            parts[#parts + 1] = { title = e[2], tbl = t[e[1]], on = true, path = { e[1] } }
+        else
+            -- the text only holds what differs from the defaults: a part that isn't
+            -- in it was all defaults at the exporter, so it is imported as {} (the
+            -- defaults fill it) - else the importing profile kept its own values
+            -- (0.6.19: data bars off at the exporter stayed on after the import)
+            local tbl = type(t[e[1]]) == "table" and t[e[1]] or {}
+            parts[#parts + 1] = { title = e[2], tbl = tbl, on = true, path = { e[1] } }
         end
     end
     local x = type(t._extra) == "table" and t._extra or {}
