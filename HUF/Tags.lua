@@ -141,11 +141,6 @@ end
 -- GetCreatureDifficultyColor answers orange for a mob of your level there.
 local function LevelColor(level, quest)
     if not level or level <= 0 then return DIFF.red end   -- skull
-    -- quests: the game's own quest colour, as its quest log shows it
-    if quest and GetQuestDifficultyColor then
-        local c = Safe(GetQuestDifficultyColor, level)
-        if type(c) == "table" and type(c.r) == "number" then return c end
-    end
     local me = Safe(UnitEffectiveLevel or UnitLevel, "player") or Safe(UnitLevel, "player")
     if type(me) ~= "number" then
         for _, fn in ipairs({ GetCreatureDifficultyColor, GetQuestDifficultyColor }) do
@@ -164,6 +159,39 @@ local function LevelColor(level, quest)
     if d >= -2 then return G("FAIR_DIFFICULTY_COLOR", DIFF.yellow) end
     if level > GreyLevel(me, quest) then return G("EASY_DIFFICULTY_COLOR", DIFF.green) end
     return G("TRIVIAL_DIFFICULTY_COLOR", DIFF.grey)
+end
+
+-- a quest's colour: the game's difficulty of that quest for you (what its own quest
+-- log goes by: C_PlayerInfo.GetContentDifficultyQuestForPlayer), drawn in HUF's
+-- colours (0.6.17 took the game's quest colours: grey stayed, yellow turned
+-- orange-ish); without a quest id or an answer, the level rule
+local REL = { "TRIVIAL", "EASY", "FAIR", "DIFFICULT", "IMPOSSIBLE" }
+local REL_COLOR = {
+    TRIVIAL = { "TRIVIAL_DIFFICULTY_COLOR", DIFF.grey }, EASY = { "EASY_DIFFICULTY_COLOR", DIFF.green },
+    FAIR = { "FAIR_DIFFICULTY_COLOR", DIFF.yellow }, DIFFICULT = { "DIFFICULT_DIFFICULTY_COLOR", DIFF.orange },
+    IMPOSSIBLE = { "IMPOSSIBLE_DIFFICULTY_COLOR", DIFF.red },
+}
+function ns.QuestColor(questID, level)
+    local api = C_PlayerInfo and C_PlayerInfo.GetContentDifficultyQuestForPlayer
+    if api and tonumber(questID) then
+        local d = Safe(api, tonumber(questID))
+        if type(d) == "number" then
+            local key
+            local E = Enum and Enum.RelativeContentDifficulty
+            if E then
+                for name, v in pairs(E) do
+                    if v == d then key = name:upper() break end
+                end
+            end
+            key = key or REL[d + 1]
+            local m = key and REL_COLOR[key]
+            if m then
+                local c = _G[m[1]]
+                return (type(c) == "table" and type(c.r) == "number") and c or m[2]
+            end
+        end
+    end
+    return LevelColor(level, true)
 end
 
 ns.LevelColor = LevelColor     -- the vanilla difficulty colour (units; quests: LevelColor(level, true))

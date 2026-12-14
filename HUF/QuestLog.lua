@@ -309,8 +309,8 @@ end
 -- list rows grow with the text
 local function RowH() return math.max(ROW_H, Size("list") + 4) end
 
-local function LevelColor(level)
-    local c = ns.LevelColor and ns.LevelColor(level, true)
+local function LevelColor(level, questID)
+    local c = ns.QuestColor and ns.QuestColor(questID, level)
     return c or { r = 1, g = 0.82, b = 0 }
 end
 
@@ -484,7 +484,7 @@ local function DrawList()
                     r.hl:Hide()
                     r.mates = nil
                 else
-                    local c = LevelColor(e.level)
+                    local c = LevelColor(e.level, e.questID)
                     r.expand:Hide()
                     r.check:SetShown(e.tracked)
                     local lvl = (S().levels and e.level and e.level > 0)

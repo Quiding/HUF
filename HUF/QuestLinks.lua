@@ -37,8 +37,8 @@ local function Safe(fn, ...)
 end
 
 local function Hex(c) return ("|cff%02x%02x%02x"):format(math.floor(c.r * 255), math.floor(c.g * 255), math.floor(c.b * 255)) end
-local function LevelHex(level)
-    local c = (tonumber(level) or 0) > 0 and ns.LevelColor and ns.LevelColor(tonumber(level), true)
+local function LevelHex(level, questID)
+    local c = (tonumber(level) or 0) > 0 and ns.QuestColor and ns.QuestColor(questID, tonumber(level))
     return c and Hex(c) or "|cffffd100"
 end
 
@@ -159,7 +159,7 @@ local function Styled(id, level, title)
     end
     local shown = title
     if lv > 0 and not title:find("^%[%d") then shown = ("[%d] %s"):format(lv, title) end
-    return ("%s%s|Hquest:%s:%d|h[%s]|h|r"):format(QUEST_ICON, LevelHex(lv), id, lv, shown)
+    return ("%s%s|Hquest:%s:%d|h[%s]|h|r"):format(QUEST_ICON, LevelHex(lv, id), id, lv, shown)
 end
 
 local function Transform(msg)
@@ -319,7 +319,7 @@ local function Draw()
     local tags = {}
     if ns.QuestLog and ns.QuestLog.IsElite and ns.QuestLog.IsElite(id) then tags[#tags + 1] = "Elite" end
     if info and (info.suggestedGroup or 0) > 1 then tags[#tags + 1] = "Group " .. info.suggestedGroup end
-    win.title:SetText(("%s%s%s|r%s"):format(LevelHex(level), level > 0 and ("[" .. level .. "] ") or "", title,
+    win.title:SetText(("%s%s%s|r%s"):format(LevelHex(level, id), level > 0 and ("[" .. level .. "] ") or "", title,
         #tags > 0 and ("  |cff9d9d9d" .. table.concat(tags, ", ") .. "|r") or ""))
 
     local lines = { Status(id) }
