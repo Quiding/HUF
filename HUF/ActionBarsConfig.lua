@@ -18,6 +18,155 @@ end
 local function Refresh() if ns.RefreshConfig then ns.RefreshConfig() end end
 
 ---------------------------------------------------------------------------
+-- Preview: the bar picked in "Bar", drawn with its own icons, keys and macro
+-- names in the current look (buttons, rows, size, spacing, border, zoom, ...),
+-- scaled down to fit the box. Redrawn a few times a second while it shows, so
+-- every change (sliders while dragging too) is seen at once.
+---------------------------------------------------------------------------
+local PREVIEW_H = 100
+local function Secret(v) return ns.IsSecret and ns.IsSecret(v) end
+local function Font() return (ns.FontPath and ns.FontPath("GLOBAL")) or STANDARD_TEXT_FONT end
+
+-- icon, key text, macro name of button i of a bar (nil: an empty slot)
+local function SlotInfo(info, s, i)
+    local icon, key, name
+    if info.stance then
+        local ok, tex = pcall(GetShapeshiftFormInfo, i)
+        if ok and not Secret(tex) then icon = tex end
+    elseif info.pet then
+        local ok, _, tex, isToken = pcall(GetPetActionInfo, i)
+        if ok and not Secret(tex) then icon = (isToken and type(tex) == "string") and _G[tex] or tex end
+    else
+        local slot = info.page and ((info.page - 1) * 12 + i) or nil
+        if not slot then
+            local b = _G[info.prefix .. i]
+            local a = b and rawget(b, "action")
+            slot = (type(a) == "number" and not Secret(a)) and a or i
+        end
+        local ok, tex = pcall(GetActionTexture, slot)
+        if ok and not Secret(tex) then icon = tex end
+        local okN, txt = pcall(GetActionText, slot)
+        if okN and type(txt) == "string" and not Secret(txt) then name = txt end
+    end
+    -- the key: a borrowed bar's own (bars 9 / 10), else what the game's button shows
+    if info.bind then
+        local k = type(s.keys) == "table" and s.keys[i]
+        if type(k) == "string" and k ~= "" then key = GetBindingText and GetBindingText(k, true) or k end
+    else
+        local b = _G[info.prefix .. i]
+        local hk = b and (b.HotKey or _G[(b:GetName() or "") .. "HotKey"])
+        local ok, t = false, nil
+        if hk and hk.GetText then ok, t = pcall(hk.GetText, hk) end
+        if ok and type(t) == "string" and not Secret(t) and t ~= RANGE_INDICATOR then key = t end
+    end
+    return icon, key, name
+end
+
+local function Preview(f, AB)
+    local box = CreateFrame("Frame", nil, f)
+    box:SetSize(COL_W, PREVIEW_H)
+    local bg = box:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0, 0, 0, 0.3)
+    local title = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    title:SetPoint("TOPLEFT", 6, -4)
+    local holder = CreateFrame("Frame", nil, box)
+    local cells = {}
+
+    local function Cell(i)
+        local c = cells[i]
+        if c then return c end
+        c = CreateFrame("Frame", nil, holder)
+        c.bg = c:CreateTexture(nil, "BACKGROUND")
+        c.bg:SetAllPoints()
+        c.icon = c:CreateTexture(nil, "ARTWORK")
+        c.icon:SetAllPoints()
+        c.edges = {}
+        for e = 1, 4 do c.edges[e] = c:CreateTexture(nil, "OVERLAY", nil, 7) end
+        c.key = c:CreateFontString(nil, "OVERLAY")
+        c.key:SetPoint("TOPRIGHT", -2, -2)
+        c.key:SetJustifyH("RIGHT")
+        c.name = c:CreateFontString(nil, "OVERLAY")
+        c.name:SetPoint("BOTTOMLEFT", 1, 2)
+        c.name:SetPoint("BOTTOMRIGHT", -1, 2)
+        c.name:SetJustifyH("CENTER")
+        c.name:SetWordWrap(false)
+        cells[i] = c
+        return c
+    end
+
+    local function Draw()
+        local info, d = AB.BY[sel], ns.db and ns.db.actionBars
+        local s = info and d and d.bars and d.bars[sel]
+        if not s then box:Hide() return end
+        local count = info.count or 12
+        local n = math.max(1, math.min(s.buttons or count, count))
+        local per = math.max(1, math.min(s.perRow or 12, n))
+        local rows = math.ceil(n / per)
+        local size, gap = s.size or 36, s.spacing or 2
+        local w, h = per * size + (per - 1) * gap, rows * size + (rows - 1) * gap
+        local scale = math.min(1, (COL_W - 16) / w, (PREVIEW_H - 26) / h)
+        holder:SetScale(scale)
+        holder:SetSize(w, h)
+        holder:ClearAllPoints()
+        holder:SetPoint("CENTER", box, "CENTER", 0, -7 / scale)
+        local shown = d.enabled and s.enabled ~= false
+        title:SetText(info.label .. (shown and "" or "  (not shown)"))
+        holder:SetAlpha(shown and 1 or 0.45)
+        -- the look, as ActionBars.lua's Skin / Texts give the real buttons
+        local z = d.iconZoom or 0.055
+        local bc = d.borderAccent and { r = ns.ACCENT[1], g = ns.ACCENT[2], b = ns.ACCENT[3] } or d.borderColor or { r = 0, g = 0, b = 0 }
+        local kc = d.keyColor or { r = 1, g = 1, b = 1 }
+        local fill = d.fillGaps ~= false and gap > 0
+        local g = fill and gap / 2 or 0
+        local t = (d.border or 1) / scale + g      -- about one screen pixel per border step
+        for i = 1, math.max(n, #cells) do
+            local c = i <= n and Cell(i) or cells[i]
+            if i > n then c:Hide()
+            else
+                local col, row = (i - 1) % per, math.floor((i - 1) / per)
+                c:SetSize(size, size)
+                c:ClearAllPoints()
+                if s.rowsUp then c:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", col * (size + gap), row * (size + gap))
+                else c:SetPoint("TOPLEFT", holder, "TOPLEFT", col * (size + gap), -row * (size + gap)) end
+                local icon, key, name = SlotInfo(info, s, i)
+                c.bg:SetColorTexture(0, 0, 0, d.slotAlpha or 0.6)
+                c.icon:SetTexture(icon)
+                c.icon:SetTexCoord(z, 1 - z, z, 1 - z)
+                c.icon:SetShown(icon ~= nil)
+                local e = c.edges
+                e[1]:ClearAllPoints(); e[1]:SetPoint("TOPLEFT", -g, g); e[1]:SetPoint("TOPRIGHT", g, g); e[1]:SetHeight(t)
+                e[2]:ClearAllPoints(); e[2]:SetPoint("BOTTOMLEFT", -g, -g); e[2]:SetPoint("BOTTOMRIGHT", g, -g); e[2]:SetHeight(t)
+                e[3]:ClearAllPoints(); e[3]:SetPoint("TOPLEFT", -g, g); e[3]:SetPoint("BOTTOMLEFT", -g, -g); e[3]:SetWidth(t)
+                e[4]:ClearAllPoints(); e[4]:SetPoint("TOPRIGHT", g, g); e[4]:SetPoint("BOTTOMRIGHT", g, -g); e[4]:SetWidth(t)
+                for _, tx in ipairs(e) do
+                    tx:SetColorTexture(bc.r, bc.g, bc.b, 1)
+                    tx:SetShown((d.border or 1) > 0)
+                end
+                c.key:SetFont(Font(), d.keySize or 12, "OUTLINE")
+                c.key:SetTextColor(kc.r, kc.g, kc.b)
+                c.key:SetText((not s.hideHotkey and key) or "")
+                c.name:SetFont(Font(), math.max(6, 10 * size / 36), "OUTLINE")
+                c.name:SetText((not s.hideMacro and name) or "")
+                c:Show()
+            end
+        end
+        box:Show()
+    end
+
+    local wait = 0
+    box:SetScript("OnShow", function() wait = 0 pcall(Draw) end)
+    box:SetScript("OnUpdate", function(_, el)
+        wait = wait - el
+        if wait > 0 then return end
+        wait = 0.25
+        local ok, err = pcall(Draw)
+        if not ok and ns.LogError then ns.LogError("abpreview", err) wait = 5 end
+    end)
+    return box
+end
+
+---------------------------------------------------------------------------
 -- Action bars
 ---------------------------------------------------------------------------
 local function BarsTab(f)
@@ -74,6 +223,8 @@ local function BarsTab(f)
     while pg and type(rawget(pg, "widgets")) ~= "table" do pg = pg:GetParent() end
     if pg then table.insert(pg.widgets, keys) end
     L:Note("Move the bars in unlock mode (/huf unlock); right-click a bar's box for its settings. Changes wait until combat ends.")
+    L:Space(6)
+    L:Add(Preview(f, AB), PREVIEW_H)
 
     local R = UI.Column(f, COL2_X, 0, COL_W)
     R:Header("Look (every bar)")
