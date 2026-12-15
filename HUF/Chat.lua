@@ -326,14 +326,23 @@ end)
 ---------------------------------------------------------------------------
 -- Copy window
 ---------------------------------------------------------------------------
+-- chat text as it reads, ready for the copy box: links, icons, colours gone.
+-- Everything the box gets is safe for it: a single "|" starts a code there, and
+-- one broken code (a lone pipe, a Battle.net name, a named colour) left the
+-- whole box empty. Literal pipes stay doubled ("||" shows as one), any other
+-- code is dropped.
 local function Plain(text)
+    text = text:gsub("||", "\1")                       -- literal pipes, kept aside
+    text = text:gsub("|K.-|k", "(Battle.net name)")    -- protected names: not readable
     text = text:gsub("|H.-|h(.-)|h", "%1")
     text = text:gsub("|T.-|t", "")
     text = text:gsub("|A.-|a", "")
     text = text:gsub("|c%x%x%x%x%x%x%x%x", "")
+    text = text:gsub("|cn[^:]*:", "")                   -- named colours (|cnGREEN_FONT_COLOR:)
     text = text:gsub("|r", "")
     text = text:gsub("|n", "\n")
-    text = text:gsub("||", "|")
+    text = text:gsub("|.?", "")                         -- any other code
+    text = text:gsub("\1", "||")
     return text
 end
 Chat.Plain = Plain
@@ -378,6 +387,11 @@ function Chat.Copy()
     local text = #lines > 0 and table.concat(lines, "\n") or "(no chat lines that can be copied)"
     if e then
         e:SetText(text)
+        -- the box still took nothing: the text without any pipe at all
+        if #text > 0 and e.GetNumLetters and e:GetNumLetters() == 0 then
+            text = text:gsub("|", "")
+            e:SetText(text)
+        end
         e:SetFocus()
         e:HighlightText()
         e:SetCursorPosition(#text)
