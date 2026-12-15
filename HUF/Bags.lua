@@ -837,6 +837,11 @@ function Bags.Show()
     if not S().enabled then return end
     Build()
     Look()
+    -- opened again: back to this character's bags (not the bank, keyring or
+    -- another character the window showed when it was closed)
+    if not frame:IsShown() then
+        Bags.view, Bags.char = "BAGS", nil
+    end
     frame:Show()
     Bags.Refresh()
 end
