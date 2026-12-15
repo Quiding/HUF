@@ -93,7 +93,7 @@ local function PetView(party)
     v = setmetatable({}, { __index = function(_, k)
         local p = party.pets or {}
         if k == "texts" then return p.texts or party.texts end
-        if k == "alpha" then return p.alpha or 1 end
+        if k == "alpha" then return (p.alpha or 1) * (party.alpha or 1) end     -- its own range fading on top
         if k == "scale" then return 1 end
         if PET_OWN[k] and p[k] ~= nil then return p[k] end
         if PET_OFF[k] and type(party[k]) == "table" then

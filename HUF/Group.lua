@@ -255,6 +255,9 @@ function G.MakePet(b, n)
     p:SetAttribute("*type1", "target")
     p:SetAttribute("useOnKeyDown", false)
     p:RegisterForClicks("AnyUp")
+    -- its own opacity: the owner's range fading must not carry over (the pet can
+    -- be in range while its owner isn't); the group's opacity is in its own alpha
+    if p.SetIgnoreParentAlpha then p:SetIgnoreParentAlpha(true) end
     p.hufLabel = "partypet" .. n
     p.previewTitle = "Group pet"
     local ok, err = pcall(Frame.Build, p, "partypet", true)
