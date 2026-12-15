@@ -56,6 +56,8 @@ A.Filter = Filter
 --   cfg.filter: debuffs ALL | RAID | DISPELLABLE | CC
 --               buffs   ALL | RAID | DEFENSIVE | CANCELABLE
 --   cfg.ccFirst (debuffs): crowd control leads the row
+--   cfg.ccAll (debuffs): crowd control from anyone leads the row, also when
+--               the rest is only your own (cfg.mine); cfg.ccSize: its size (percent)
 --   cfg.hideSated (debuffs): no Sated / Exhaustion and the like
 A.SLOTS = { "lead", "main", "extra" }
 -- the game's own tokens: "dispellable by anyone" (purges, enrages; whatever
@@ -103,7 +105,7 @@ function A.Groups(cfg)
     local base, mine, f = cfg.kind, cfg.mine and true or false, Eff(cfg)
     local g = {}
     if base == "HARMFUL" then
-        local lead = cfg.ccFirst and not mine and f ~= "CC"
+        local lead = ((cfg.ccFirst and not mine) or cfg.ccAll) and f ~= "CC"
         local nc = lead and "!CROWD_CONTROL" or nil
         if lead then g.lead = Make(base, false, "CROWD_CONTROL") end
         if f == "RAID" then
@@ -385,6 +387,9 @@ local function WantDispel(cfg, key)
     return Removable(cfg, key) and (v .. "_ALL") or v
 end
 local function SlotSize(cfg, key)
+    if key == "lead" and cfg.ccAll and (cfg.ccSize or 100) ~= 100 then
+        return math.floor(cfg.size * cfg.ccSize / 100 + 0.5)
+    end
     if not Removable(cfg, key) then return cfg.size end
     return math.floor(cfg.size * (cfg.purgeSize or 100) / 100 + 0.5)
 end
