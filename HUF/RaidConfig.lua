@@ -103,6 +103,11 @@ local function MainTab(f, page, H)
         UI.Slider(sp, half, "Height", 10, 80, 1, function() return P().height end, function(v) P().height = v end).EnableInput())
     S:Cycle("Group Growth Direction", GROWTHS, function() return L().growth end, function(v) L().growth = v end,
         "How members line up in a group; also how the groups stack while they follow each other: Top > Bottom / Bottom > Top put groups 1-4 side by side and 5-8 in a second row; Left > Right / Right > Left put all eight groups below each other. Main tanks and pets always go below the groups.")
+    S:Cycle("Order in a Group", {
+        { value = "INDEX", text = "The order they joined" },
+        { value = "NAME", text = "By name (A-Z)" },
+    }, function() return L().sort or "INDEX" end, function(v) L().sort = v end,
+        "How the members of each raid group are ordered. In combat a change in the raid still sorts this way; the setting itself waits until combat ends.")
     S:Slider("Opacity", 0.1, 1, 0.05, function() return P().alpha end, function(v) P().alpha = v end, "%.2f")
     Pair(S, sp,
         UI.Slider(sp, half, "Horizontal Padding", 0, 40, 1, function() return L().padX end, function(v) L().padX = v end).EnableInput(),

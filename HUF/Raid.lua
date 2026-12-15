@@ -244,7 +244,7 @@ local APPLY = [[
     h:SetAttribute("unitsPerColumn", self:GetAttribute("huf-upc"))
     h:SetAttribute("maxColumns", self:GetAttribute("huf-maxcol"))
     h:SetAttribute("groupFilter", self:GetAttribute("huf-filter"))
-    h:SetAttribute("sortMethod", "INDEX")
+    h:SetAttribute("sortMethod", self:GetAttribute("huf-sort") or "INDEX")
     h:SetAttribute("initialConfigFunction", self:GetAttribute("huf-init"))
     h:SetAttribute("huf-rev", self:GetAttribute("huf-rev"))
 ]]
@@ -277,6 +277,7 @@ local function Wanted(ctl, i, key)
     ctl:SetAttribute("huf-y", g.dy * gap)
     ctl:SetAttribute("huf-colsp", Vertical() and (l.padX or 0) or (l.padY or 0))
     ctl:SetAttribute("huf-upc", MEMBERS)
+    ctl:SetAttribute("huf-sort", l.sort == "NAME" and "NAME" or "INDEX")
     ctl:SetAttribute("huf-maxcol", key == "PET" and 8 or (key == "MT" and 2 or 1))
     local filter = key:match("^G(%d)$") or (key == "MT" and "MAINTANK") or nil
     ctl:SetAttribute("huf-filter", filter)
