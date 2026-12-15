@@ -284,12 +284,14 @@ function G.LayoutPet(p)
         p:SetScale(ps.scale or 1)
         local pos = ps.pos or "AUTO"
         if pos == "AUTO" then pos = (G.Growth(s.group).dx ~= 0) and "BELOW" or "RIGHT" end
-        local gap = (ps.padding or 2) / (ps.scale or 1)
+        local sc = ps.scale or 1
+        local gap = (ps.padding or 2) / sc
+        local ox, oy = (ps.x or 0) / sc, (ps.y or 0) / sc       -- extra shift (x right, y up)
         p:ClearAllPoints()
-        if pos == "LEFT" then p:SetPoint("RIGHT", owner, "LEFT", -gap, 0)
-        elseif pos == "ABOVE" then p:SetPoint("BOTTOM", owner, "TOP", 0, gap)
-        elseif pos == "BELOW" then p:SetPoint("TOP", owner, "BOTTOM", 0, -gap)
-        else p:SetPoint("LEFT", owner, "RIGHT", gap, 0) end
+        if pos == "LEFT" then p:SetPoint("RIGHT", owner, "LEFT", -gap + ox, oy)
+        elseif pos == "ABOVE" then p:SetPoint("BOTTOM", owner, "TOP", ox, gap + oy)
+        elseif pos == "BELOW" then p:SetPoint("TOP", owner, "BOTTOM", ox, -gap + oy)
+        else p:SetPoint("LEFT", owner, "RIGHT", gap + ox, oy) end
         if ps.enabled and s.enabled then
             if not p.hufWatched then RegisterUnitWatch(p) p.hufWatched = true end
         else

@@ -876,6 +876,8 @@ local function PetsPage(f)
     }, function() return P().pos end, function(v) P().pos = v end,
         "Like the group's orientation: beside the member when the group runs top to bottom, under it when the group runs in a row. Above / below in a vertical group (or left / right in a row) needs more padding between the members.")
     L:Slider("Padding to the member", 0, 40, 1, function() return P().padding end, function(v) P().padding = v end)
+    L:Slider("Horizontal offset (X)", -100, 100, 1, function() return P().x end, function(v) P().x = v end).EnableInput()
+    L:Slider("Vertical offset (Y)", -100, 100, 1, function() return P().y end, function(v) P().y = v end).EnableInput()
     L:Header("Size")
     local gw, sw = Own("width")
     L:Slider("Width", 30, 400, 1, gw, sw).EnableInput()

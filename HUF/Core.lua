@@ -549,6 +549,7 @@ local function BuildDefaults()
         enabled = true,
         pos = "AUTO",               -- AUTO (beside the member in a vertical group, under it in a row) | LEFT | RIGHT | ABOVE | BELOW
         padding = 2,                -- gap to the member's frame
+        x = 0, y = 0,               -- extra shift (right / up)
         scale = 1, alpha = 1,       -- on top of the group frame's
         texts = { health = Texts({ CENTER = { "[name]", 11 } }), power = Texts() },
     }
